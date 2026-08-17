@@ -33,7 +33,7 @@ void ros_uart_callback (void *user_uart) {
     if (UART_GetDataWithH(uart, receive_data, "\n")) {
         sscanf((char *)&receive_data[1], "\n%d,%d,%d",
         (int *)&direction_angle,
-        (int *)current_angle,
+        (int *)&current_angle,
         (int *)&forward_speed);
 
         PID_Set_Target(&direction_pid_controller, (float)direction_angle);
@@ -42,17 +42,8 @@ void ros_uart_callback (void *user_uart) {
         const int32_t left_val  = forward_speed - axial_speed;
         const int32_t right_val = forward_speed + axial_speed;
 
-        if (left_val < 0)
-            HAL_GPIO_WritePin(GPIOA, GPIO_PIN_2, GPIO_PIN_SET);
-        if (left_val > 0)
-            HAL_GPIO_WritePin(GPIOA, GPIO_PIN_2, GPIO_PIN_RESET);
-        if (right_val < 0)
-            HAL_GPIO_WritePin(GPIOA, GPIO_PIN_3, GPIO_PIN_SET);
-        if (right_val > 0)
-            HAL_GPIO_WritePin(GPIOA, GPIO_PIN_3, GPIO_PIN_RESET);
-
-        Trap_Plan(&left_duty_planner,  (float)abs(left_val)  / 2000.0f);
-        Trap_Plan(&right_duty_planner, (float)abs(right_val) / 2000.0f);
+        Trap_Plan(&left_duty_planner,  (float)left_val  / 2000.0f * 0.9f);
+        Trap_Plan(&right_duty_planner, (float)right_val / 2000.0f * 1.3f);
     }
 }
 
@@ -83,11 +74,20 @@ TRAP_Profile left_duty_planner  = {0};
 TRAP_Profile right_duty_planner = {0};
 SysTick_Task servo_ramp_task    = {0};
 void Servo_Ramp_Callback(void *arg) {
-    (void)arg;
     const float left_duty  = Trap_Update(&left_duty_planner,  SERVO_RAMP_DT);
     const float right_duty = Trap_Update(&right_duty_planner, SERVO_RAMP_DT);
-    PWM_Set_Duty(&left_motor,  left_duty);
-    PWM_Set_Duty(&right_motor, right_duty);
+
+    if (left_duty < 0.0f)
+        HAL_GPIO_WritePin(GPIOA, GPIO_PIN_2, GPIO_PIN_SET);
+    else if (left_duty > 0.0f)
+        HAL_GPIO_WritePin(GPIOA, GPIO_PIN_2, GPIO_PIN_RESET);
+    if (right_duty < 0.0f)
+        HAL_GPIO_WritePin(GPIOA, GPIO_PIN_3, GPIO_PIN_SET);
+    else if (right_duty > 0.0f)
+        HAL_GPIO_WritePin(GPIOA, GPIO_PIN_3, GPIO_PIN_RESET);
+
+    PWM_Set_Duty(&left_motor,  fabsf(left_duty));
+    PWM_Set_Duty(&right_motor, fabsf(right_duty));
 }
 
 // PID 方向角度闭环

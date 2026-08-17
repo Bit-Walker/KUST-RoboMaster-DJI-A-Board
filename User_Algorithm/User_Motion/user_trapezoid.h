@@ -12,12 +12,10 @@
 * @brief 梯形速度曲线跟踪器结构体
 */
 typedef struct {
-    float v_max;            /* 最大速度约束 */
-    float a_max;            /* 最大加速度约束 */
+    float v_max;                /* 最大速度约束 */
+    float a_max;                /* 最大加速度约束 */
+    volatile float target_pos;  /* 目标设定值 */
 
-    float target_pos;       /* 目标设定值 */
-
-    /* 当前采样输出 */
     float pos;              /* 当前位置 */
     float vel;              /* 当前速度 */
     float acc;              /* 当前加速度 */

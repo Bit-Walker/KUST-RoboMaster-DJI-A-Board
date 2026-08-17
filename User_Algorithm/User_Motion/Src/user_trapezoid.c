@@ -2,6 +2,20 @@
 #include "../user_trapezoid.h"
 #include <string.h>
 
+/* 私有函数 ------------------------------------------------------------------*/
+
+/**
+* @brief 对称限幅到 [-limit, limit]
+* @param value 待限幅值
+* @param limit 限幅边界
+* @return 限幅后的值
+*/
+static inline float Trap_Clamp(const float value, const float limit) {
+    if (value >  limit) return  limit;
+    if (value < -limit) return -limit;
+    return value;
+}
+
 /* 函数体 --------------------------------------------------------------------*/
 
 /**
@@ -40,32 +54,27 @@ float Trap_Update(TRAP_Profile* tp, const float dt) {
     }
 
     const float a = tp->a_max;
-    const float d = tp->target_pos - tp->pos;   /* 剩余位移 */
+    const float target = tp->target_pos;
+    const float d = target - tp->pos;
 
-    float v_cmd = sqrtf(2.0f * a * fabsf(d));
-    if (v_cmd > tp->v_max) {
-        v_cmd = tp->v_max;
-    }
+    float v_cmd = Trap_Clamp(sqrtf(2.0f * a * fabsf(d)), tp->v_max);
     v_cmd = (d >= 0.0f) ? v_cmd : -v_cmd;
 
     /* 当前速度按加速度上限逼近期望速度 */
     const float dv_max = a * dt;
-    float dv = v_cmd - tp->vel;
-    if (dv >  dv_max) dv =  dv_max;
-    if (dv < -dv_max) dv = -dv_max;
+    const float dv = Trap_Clamp(v_cmd - tp->vel, dv_max);
     tp->vel += dv;
 
     /* 速度限幅 */
-    if (tp->vel >  tp->v_max) tp->vel =  tp->v_max;
-    if (tp->vel < -tp->v_max) tp->vel = -tp->v_max;
+    tp->vel = Trap_Clamp(tp->vel, tp->v_max);
 
     /* 积分出位置 */
     const float pos_new = tp->pos + tp->vel * dt;
 
-    /* 抗离散过冲: 若本步越过目标, 吸附到目标并停住 */
-    if ((d >= 0.0f && pos_new >= tp->target_pos) ||
-        (d <  0.0f && pos_new <= tp->target_pos)) {
-        tp->pos = tp->target_pos;
+    /* 若越过目标位置, 吸附到目标位置 */
+    if ((d >= 0.0f && pos_new >= target) ||
+        (d <  0.0f && pos_new <= target)) {
+        tp->pos = target;
         tp->vel = 0.0f;
         tp->acc = 0.0f;
         return tp->pos;

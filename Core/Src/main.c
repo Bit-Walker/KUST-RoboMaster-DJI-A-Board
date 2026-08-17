@@ -149,7 +149,7 @@ int main(void)
   PWM_Set_Duty(&left_motor, 0.0f);
   PWM_Set_Duty(&right_motor, 0.0f);
 
-  PID_Init(&direction_pid_controller, 10.0f, 0.0f, 0.0f, 1000.0f, 0.0f);
+  PID_Init(&direction_pid_controller, 7.0f, 0.5f, 1.0f, 700.0f, 50.0f);
 
   Trap_Init(&left_duty_planner,  0.0f, SERVO_RAMP_VMAX, SERVO_RAMP_AMAX);
   Trap_Init(&right_duty_planner, 0.0f, SERVO_RAMP_VMAX, SERVO_RAMP_AMAX);

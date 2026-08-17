@@ -1,7 +1,11 @@
 /.kiro/
 /.vscode/
+/.idea/stat.log
+
 /Debug/
-# Project-local tools (cppcheck etc.) — binaries not tracked in git
+
+# Project-local tools
 /.claude/tools/
+
 # Python virtual environment
 /.venv/
