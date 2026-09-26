@@ -58,5 +58,17 @@ extern DJI_MOTOR_DRIVES user_bottom_motor;
 extern DJI_MOTOR_DRIVES user_left_motor;
 extern DJI_MOTOR_DRIVES user_right_motor;
 
+extern DJI_MOTOR_DRIVES user_pedal_motor;
+
+// PWM 输出
+#include "../../User_Drives/User_Peripheral/user_pwm.h"
+extern PWM_DRIVES user_pwm_1;
+extern PWM_DRIVES user_pwm_2;
+extern PWM_DRIVES user_pwm_3;
+extern PWM_DRIVES user_pwm_4;
+
+// PID 控制器
+#include "../../User_Algorithm/User_Controller/user_pid.h"
+extern PID_Controller user_pid_1;
 
 #endif // USER_BSP_H

@@ -49,6 +49,7 @@ uint32_t PWM_Set_Duty(PWM_DRIVES *user_pwm, const float duty){
     user_pwm->duty = duty;
     const uint32_t compare_reg = (uint32_t)((float)(user_pwm->htim->Init.Period + 1) * duty);
 
+    uint8_t a= 0;
     __HAL_TIM_SET_COMPARE(user_pwm->htim, user_pwm->channel, compare_reg);
     return compare_reg;
 }

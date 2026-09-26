@@ -61,3 +61,15 @@ DJI_MOTOR_DRIVES user_top_motor    = {0};
 DJI_MOTOR_DRIVES user_bottom_motor = {0};
 DJI_MOTOR_DRIVES user_left_motor   = {0};
 DJI_MOTOR_DRIVES user_right_motor  = {0};
+
+DJI_MOTOR_DRIVES user_pedal_motor  = {0};
+
+// PWM 输出
+PWM_DRIVES user_pwm_1 = {0};
+PWM_DRIVES user_pwm_2 = {0};
+PWM_DRIVES user_pwm_3 = {0};
+PWM_DRIVES user_pwm_4 = {0};
+
+// PID 控制器
+PID_Controller user_pid_1 = {0};
+

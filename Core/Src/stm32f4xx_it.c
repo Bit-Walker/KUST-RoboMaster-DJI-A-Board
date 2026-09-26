@@ -201,16 +201,20 @@ void SysTick_Handler(void)
   static float bottom_motor_angle = 0.0f;
   static float left_motor_angle   = 0.0f;
   static float right_motor_angle  = 0.0f;
+  static float pedal_angle        = 0.0f;
 
   static float top_motor_angle_old    = 0.0f;
   static float bottom_motor_angle_old = 0.0f;
   static float left_motor_angle_old   = 0.0f;
   static float right_motor_angle_old  = 0.0f;
+  static float pedal_angle_old        = 0.0f;
 
+  // 单位：毫米
   static float top_wire_length    = 114.0f;
   static float bottom_wire_length = 114.0f;
   static float left_wire_length   = 114.0f;
   static float right_wire_length  = 114.0f;
+  static float pedal_angle_offset = 0.0f;
 
   static uint8_t init_sign = 1;
 
@@ -220,32 +224,81 @@ void SysTick_Handler(void)
     bottom_motor_angle_old = DJI_Motor_Get_Angle(&user_bottom_motor);
     left_motor_angle_old   = DJI_Motor_Get_Angle(&user_left_motor);
     right_motor_angle_old  = DJI_Motor_Get_Angle(&user_right_motor);
+    pedal_angle_old        = DJI_Motor_Get_Angle(&user_pedal_motor);
   } else {
     top_motor_angle_old    = top_motor_angle;
     bottom_motor_angle_old = bottom_motor_angle;
     left_motor_angle_old   = left_motor_angle;
     right_motor_angle_old  = right_motor_angle;
+    pedal_angle_old        = pedal_angle;
   }
 
   top_motor_angle    = DJI_Motor_Get_Angle(&user_top_motor);
   bottom_motor_angle = DJI_Motor_Get_Angle(&user_bottom_motor);
   left_motor_angle   = DJI_Motor_Get_Angle(&user_left_motor);
   right_motor_angle  = DJI_Motor_Get_Angle(&user_right_motor);
+  pedal_angle        = DJI_Motor_Get_Angle(&user_pedal_motor);
+
+  if (HAL_GetTick() < 1500) {
+    top_wire_length    = 114.0f;
+    bottom_wire_length = 114.0f;
+    left_wire_length   = 114.0f;
+    right_wire_length  = 114.0f;
+  }
+
+  if (HAL_GetTick() < 3000) {
+    pedal_angle_offset = 0.0f;
+  }
 
   top_wire_length    -= ( top_motor_angle    - top_motor_angle_old    ) * 0.01745329251994f * 15.5f;
   bottom_wire_length -= ( bottom_motor_angle - bottom_motor_angle_old ) * 0.01745329251994f * 15.5f;
   left_wire_length   += ( left_motor_angle   - left_motor_angle_old   ) * 0.01745329251994f * 15.5f;
   right_wire_length  -= ( right_motor_angle  - right_motor_angle_old  ) * 0.01745329251994f * 15.5f;
+  pedal_angle_offset += ( pedal_angle - pedal_angle_old ) * 100.0f;
 
-  UART_Printf(&user_debug_uart,"channels: %d, %d\n",
-  (int32_t)(top_wire_length - bottom_wire_length),
-  (int32_t)(right_wire_length - left_wire_length));
+  static int32_t raw_angle = 0;
+  int32_t temp_angle = 0;
+  if (UART_Scanf(&user_uart_3, "%d", &temp_angle) == 1) {
+    raw_angle = temp_angle;
+  }
 
-  const float tension_current = 1500.0f;
+  const float y_delta = bottom_wire_length - top_wire_length;
+  const float x_delta = left_wire_length - right_wire_length;
+
+  UART_Printf(&user_debug_uart,"%d, %d, %d, %d\n",
+  (int32_t) x_delta,
+  (int32_t) y_delta,
+  raw_angle,
+  (int32_t) -pedal_angle_offset);
+
+  static float tension_current = 0.0f;
+  tension_current += 1.0f;
+
+  if (tension_current > 1350.0f) {
+    tension_current = 1350.0f;
+  }
+
   DJI_Motor_Set_State(&user_top_motor,    -tension_current);
   DJI_Motor_Set_State(&user_bottom_motor, -tension_current);
   DJI_Motor_Set_State(&user_left_motor,    tension_current);
   DJI_Motor_Set_State(&user_right_motor,  -tension_current);
+
+  PWM_Set_Duty(&user_pwm_1, x_delta / 500.0f + 0.5f);
+  PWM_Set_Duty(&user_pwm_2, y_delta / 500.0f + 0.5f);
+  PWM_Set_Duty(&user_pwm_3, (float)raw_angle / 3000.0f + 0.5f);
+  PWM_Set_Duty(&user_pwm_4, pedal_angle_offset / 5000.0f + 0.5f);
+
+  if (raw_angle > 450) {
+    HAL_GPIO_WritePin(GPIOI, GPIO_PIN_6, GPIO_PIN_RESET);
+  } else {
+    HAL_GPIO_WritePin(GPIOI, GPIO_PIN_6, GPIO_PIN_SET);
+  }
+
+  if (raw_angle < -450) {
+    HAL_GPIO_WritePin(GPIOI, GPIO_PIN_7, GPIO_PIN_RESET);
+  } else {
+    HAL_GPIO_WritePin(GPIOI, GPIO_PIN_7, GPIO_PIN_SET);
+  }
 
   /* USER CODE END SysTick_IRQn 0 */
   HAL_IncTick();

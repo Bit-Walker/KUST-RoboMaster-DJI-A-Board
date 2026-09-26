@@ -23,6 +23,8 @@
 /* USER CODE BEGIN Includes */
 #include  "bsp.h"
 #include <stdio.h>
+
+#include "../../User_Algorithm/User_Controller/user_pid.h"
 #include "../../User_Lib/user_music.h"
 
 /* USER CODE END Includes */
@@ -149,6 +151,23 @@ int main(void)
   DJI_Motor_Init(&user_bottom_motor, &user_can_1, 2, 0.0f, GM6020, OpenLoop_current, NULL);
   DJI_Motor_Init(&user_left_motor,   &user_can_1, 6, 0.0f, GM6020, OpenLoop_current, NULL);
   DJI_Motor_Init(&user_right_motor,  &user_can_1, 4, 0.0f, GM6020, OpenLoop_current, NULL);
+
+  // 初始化踏板电机
+  PID_Init(&user_pid_1, 800.0f, 0.0f, 500.0f, 12000.0f,0.0f);
+  DJI_Motor_Init(&user_pedal_motor,  &user_can_1, 5, 0.0f, GM6020, Rotor_angle, (CONTROLLER_INTERFACE*)&user_pid_1);
+
+  // 初始化PWM 输出
+  PWM_Init(&user_pwm_1, &htim2, TIM_CHANNEL_1, PWM_32BIT, TIM2_CLK);
+  PWM_Init(&user_pwm_2, &htim2, TIM_CHANNEL_2, PWM_32BIT, TIM2_CLK);
+  PWM_Init(&user_pwm_3, &htim2, TIM_CHANNEL_3, PWM_32BIT, TIM2_CLK);
+  PWM_Init(&user_pwm_4, &htim2, TIM_CHANNEL_4, PWM_32BIT, TIM2_CLK);
+
+  PWM_Set_Frequency(&user_pwm_1, 250000);
+  PWM_Set_Frequency(&user_pwm_2, 250000);
+  PWM_Set_Frequency(&user_pwm_3, 250000);
+  PWM_Set_Frequency(&user_pwm_4, 250000);
+
+  DJI_Motor_Set_State(&user_pedal_motor, 0);
 
   /* USER CODE END 2 */
 
@@ -304,12 +323,13 @@ static void MX_TIM2_Init(void)
 
   TIM_ClockConfigTypeDef sClockSourceConfig = {0};
   TIM_MasterConfigTypeDef sMasterConfig = {0};
+  TIM_OC_InitTypeDef sConfigOC = {0};
 
   /* USER CODE BEGIN TIM2_Init 1 */
 
   /* USER CODE END TIM2_Init 1 */
   htim2.Instance = TIM2;
-  htim2.Init.Prescaler = 45-1;
+  htim2.Init.Prescaler = 0;
   htim2.Init.CounterMode = TIM_COUNTERMODE_UP;
   htim2.Init.Period = 200-1;
   htim2.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
@@ -323,15 +343,40 @@ static void MX_TIM2_Init(void)
   {
     Error_Handler();
   }
+  if (HAL_TIM_PWM_Init(&htim2) != HAL_OK)
+  {
+    Error_Handler();
+  }
   sMasterConfig.MasterOutputTrigger = TIM_TRGO_RESET;
   sMasterConfig.MasterSlaveMode = TIM_MASTERSLAVEMODE_DISABLE;
   if (HAL_TIMEx_MasterConfigSynchronization(&htim2, &sMasterConfig) != HAL_OK)
   {
     Error_Handler();
   }
+  sConfigOC.OCMode = TIM_OCMODE_PWM1;
+  sConfigOC.Pulse = 0;
+  sConfigOC.OCPolarity = TIM_OCPOLARITY_HIGH;
+  sConfigOC.OCFastMode = TIM_OCFAST_DISABLE;
+  if (HAL_TIM_PWM_ConfigChannel(&htim2, &sConfigOC, TIM_CHANNEL_1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  if (HAL_TIM_PWM_ConfigChannel(&htim2, &sConfigOC, TIM_CHANNEL_2) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  if (HAL_TIM_PWM_ConfigChannel(&htim2, &sConfigOC, TIM_CHANNEL_3) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  if (HAL_TIM_PWM_ConfigChannel(&htim2, &sConfigOC, TIM_CHANNEL_4) != HAL_OK)
+  {
+    Error_Handler();
+  }
   /* USER CODE BEGIN TIM2_Init 2 */
 
   /* USER CODE END TIM2_Init 2 */
+  HAL_TIM_MspPostInit(&htim2);
 
 }
 
@@ -535,13 +580,19 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOA_CLK_ENABLE();
   __HAL_RCC_GPIOB_CLK_ENABLE();
   __HAL_RCC_GPIOD_CLK_ENABLE();
-  __HAL_RCC_GPIOC_CLK_ENABLE();
+  __HAL_RCC_GPIOI_CLK_ENABLE();
   __HAL_RCC_GPIOH_CLK_ENABLE();
   __HAL_RCC_GPIOE_CLK_ENABLE();
   __HAL_RCC_GPIOF_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(POWER_5V_GPIO_Port, POWER_5V_Pin, GPIO_PIN_RESET);
+
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(GPIOI, GPIO_PIN_7|GPIO_PIN_6, GPIO_PIN_SET);
+
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(GPIOI, GPIO_PIN_5, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(GPIOH, POWER_24V_1_Pin|POWER_24V_2_Pin|POWER_24V_3_Pin|POWER_24V_4_Pin, GPIO_PIN_SET);
@@ -558,6 +609,13 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(POWER_5V_GPIO_Port, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : PI7 PI6 PI5 */
+  GPIO_InitStruct.Pin = GPIO_PIN_7|GPIO_PIN_6|GPIO_PIN_5;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(GPIOI, &GPIO_InitStruct);
 
   /*Configure GPIO pins : POWER_24V_1_Pin POWER_24V_2_Pin POWER_24V_3_Pin POWER_24V_4_Pin */
   GPIO_InitStruct.Pin = POWER_24V_1_Pin|POWER_24V_2_Pin|POWER_24V_3_Pin|POWER_24V_4_Pin;
