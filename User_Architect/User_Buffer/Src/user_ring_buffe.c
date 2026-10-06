@@ -33,7 +33,8 @@ static uint8_t RingBuffer_Read(const RING_BUFFER *buffer, const uint16_t index) 
 * @return 剩余空间大小
 */
 static uint16_t RingBuffer_GetRemain(const RING_BUFFER *buffer) {
-    return RING_BUFFER_SIZE - RingBuffer_GetLength(buffer);
+    /* read_index == write_index represents empty, so one slot stays unused. */
+    return RING_BUFFER_SIZE - 1U - RingBuffer_GetLength(buffer);
 }
 
 /* 函数体 --------------------------------------------------------------------*/

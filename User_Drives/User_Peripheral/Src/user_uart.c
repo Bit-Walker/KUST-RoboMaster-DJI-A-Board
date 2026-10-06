@@ -21,6 +21,13 @@ static void UART_QueueHandle(void) {
     for (uint8_t uart_index = 0; uart_index < uart_num; uart_index++) {
         UART_DRIVES *uart = uart_drives[uart_index];
 
+        if (uart->tx_complete) {
+            uart->tx_complete = 0;
+            Queue_FreeNode(uart->tx_queue.popped);
+            uart->tx_queue.popped = NULL;
+            uart->status = UART_IDLE;
+        }
+
         // 处理接收队列
         if (RingBuffer_GetLength(&uart->rx_ringBuffer) && uart->receive_new_data == 1) {
             for (uint8_t i = 0; i < uart->callback_num; i++) {
@@ -33,8 +40,12 @@ static void UART_QueueHandle(void) {
         if (!Queue_IsEmpty(&uart->tx_queue)) {
             if (uart->status == UART_IDLE) {
                 const Node* temp = Queue_Pop(&uart->tx_queue);
-                HAL_UART_Transmit_DMA(uart->huart, (uint8_t*)temp->data, temp->len);
-                uart->status = UART_SENDING;
+                if (HAL_UART_Transmit_DMA(uart->huart, (uint8_t*)temp->data, temp->len) == HAL_OK) {
+                    uart->status = UART_SENDING;
+                } else {
+                    Queue_FreeNode(uart->tx_queue.popped);
+                    uart->tx_queue.popped = NULL;
+                }
             }
         }
     }
@@ -50,6 +61,7 @@ static void UART_QueueHandle(void) {
 void UART_Init(UART_DRIVES* user_uart, UART_HandleTypeDef* huart) {
     user_uart->huart = huart;
     user_uart->status = UART_IDLE;
+    user_uart->tx_complete = 0;
     user_uart->is_buffer_a = 1;
 
     Queue_Init(&user_uart->tx_queue, TX_QUEUE_LEN);
@@ -192,8 +204,13 @@ void UART_Printf(UART_DRIVES* user_uart, const char* format, ...) {
 * @return 成功解析的参数数量，失败返回 -1
 */
 int32_t UART_Scanf(UART_DRIVES* user_uart, const char *format, ...) {
-    static uint8_t buffer[UART_BUFFER_SIZE];
+    /* RX ring may hold up to RING_BUFFER_SIZE-1 bytes; the former 256-byte
+     * array was overwritten before the terminator could be placed. */
+    static uint8_t buffer[RING_BUFFER_SIZE];
+    const uint32_t mask = __get_PRIMASK();
+    __disable_irq();
     const uint16_t len = UART_GetAllDate(user_uart, buffer);
+    __set_PRIMASK(mask);
     
     if (len == 0)
         return -1;
@@ -208,6 +225,36 @@ int32_t UART_Scanf(UART_DRIVES* user_uart, const char *format, ...) {
     return result;
 }
 
+/* Parse one complete newline-terminated command, preserving partial lines.
+ * Multiple queued commands are consumed one at a time by the caller. */
+int32_t UART_ScanfLine(UART_DRIVES* user_uart, const char *format, ...) {
+    static uint8_t buffer[RING_BUFFER_SIZE];
+    const uint32_t mask = __get_PRIMASK();
+    __disable_irq();
+    const uint16_t available = RingBuffer_GetLength(&user_uart->rx_ringBuffer);
+    uint16_t line_len = 0;
+    for (uint16_t i = 0; i < available; i++) {
+        const uint16_t index = (user_uart->rx_ringBuffer.read_index + i) % RING_BUFFER_SIZE;
+        if (user_uart->rx_ringBuffer.buffer[index] == '\n') {
+            line_len = i + 1;
+            break;
+        }
+    }
+    if (line_len != 0) {
+        RingBuffer_GetWith_Len(&user_uart->rx_ringBuffer, buffer, line_len);
+    }
+    __set_PRIMASK(mask);
+    if (line_len == 0) return -1;
+    buffer[line_len - 1] = '\0';
+    if (line_len > 1 && buffer[line_len - 2] == '\r') buffer[line_len - 2] = '\0';
+
+    va_list args;
+    va_start(args, format);
+    const int32_t result = vsscanf((const char*)buffer, format, args);
+    va_end(args);
+    return result;
+}
+
 /* 覆写中断回调函数 -----------------------------------------------------------*/
 
 void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart) {
@@ -218,9 +265,7 @@ void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart) {
             continue;
 
         if (uart->tx_queue.popped) {
-            Queue_FreeNode(uart->tx_queue.popped);
-            uart->tx_queue.popped = NULL;
-            uart->status = UART_IDLE;
+            uart->tx_complete = 1;
         }
     }
 }

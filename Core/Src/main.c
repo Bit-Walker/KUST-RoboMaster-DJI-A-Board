@@ -26,6 +26,7 @@
 
 #include "../../User_Algorithm/User_Controller/user_pid.h"
 #include "../../User_Lib/user_music.h"
+#include "../../User_Application/user_host_link.h"
 
 /* USER CODE END Includes */
 
@@ -141,7 +142,7 @@ int main(void)
   
   // 初始化启动音乐
   StartupMusic_Init(&user_startup_music, &user_buzzer_1, &user_startup_music_task, dji_starting_music, sizeof(dji_starting_music) / sizeof(dji_starting_music[0]));
-  // StartupMusic_Start(&user_startup_music);
+  StartupMusic_Start(&user_startup_music);
 
   SysTick_InitTask(&LED_Blink_Task, &user_red_led, 10, 800, Task_REPEAT, LED_Blink_Callback);
   SysTick_StartTask(&LED_Blink_Task);
@@ -153,7 +154,7 @@ int main(void)
   DJI_Motor_Init(&user_right_motor,  &user_can_1, 4, 0.0f, GM6020, OpenLoop_current, NULL);
 
   // 初始化踏板电机
-  PID_Init(&user_pid_1, 800.0f, 0.0f, 500.0f, 12000.0f,0.0f);
+  PID_Init(&user_pid_1, 800.0f, 0.0f, 500.0f, 5000.0f,0.0f);
   DJI_Motor_Init(&user_pedal_motor,  &user_can_1, 5, 0.0f, GM6020, Rotor_angle, (CONTROLLER_INTERFACE*)&user_pid_1);
 
   // 初始化PWM 输出
@@ -168,6 +169,7 @@ int main(void)
   PWM_Set_Frequency(&user_pwm_4, 250000);
 
   DJI_Motor_Set_State(&user_pedal_motor, 0);
+  HostLink_Init();
 
   /* USER CODE END 2 */
 
@@ -179,6 +181,7 @@ int main(void)
 
     /* USER CODE BEGIN 3 */
     LOOP_EVENT_Handle();
+    HostLink_Poll();
   }
   /* USER CODE END 3 */
 }

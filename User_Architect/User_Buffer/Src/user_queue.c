@@ -27,7 +27,12 @@ void Queue_Push(Queue *queue, const void *data, const uint16_t len) {
     }
 
     Node *newNode = (Node*)malloc(sizeof(Node));
+    if (newNode == NULL) return;
     void *mem = malloc(len);
+    if (mem == NULL) {
+        free(newNode);
+        return;
+    }
     memcpy(mem, data, len);
 
     newNode->data = mem;

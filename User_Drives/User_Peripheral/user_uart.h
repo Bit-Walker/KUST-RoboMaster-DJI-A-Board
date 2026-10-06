@@ -34,6 +34,7 @@ typedef enum {
 typedef struct {
     UART_HandleTypeDef* huart;                    /* UART 硬件句柄 */
     UART_Status status;                           /* UART 状态 */
+    volatile uint8_t tx_complete;                 /* DMA 完成，交主循环释放队列节点 */
     uint8_t is_buffer_a;                          /* 当前使用缓冲区是否是 A 标志 */
     uint8_t rx_buffer_a[UART_BUFFER_SIZE];        /* 接收缓冲区 A */
     uint8_t rx_buffer_b[UART_BUFFER_SIZE];        /* 接收缓冲区 B */
@@ -59,6 +60,7 @@ uint16_t UART_GetAllDate(UART_DRIVES* user_uart, uint8_t *data);
 
 void UART_Printf(UART_DRIVES* user_uart, const char* format, ...);
 int32_t UART_Scanf(UART_DRIVES* user_uart, const char *format, ...);
+int32_t UART_ScanfLine(UART_DRIVES* user_uart, const char *format, ...);
 
 #endif /* HAL_UART_MODULE_ENABLED */
 #endif // USER_UART_H

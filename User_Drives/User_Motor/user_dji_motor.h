@@ -79,8 +79,9 @@ typedef struct {
 } DJI_MOTOR_DRIVES;
 
 /* 函数声明 ------------------------------------------------------------------*/
-void DJI_Motor_Init(DJI_MOTOR_DRIVES *user_motor, CAN_DRIVES* user_can, uint8_t id, float rotor_angle_offset,
-                    Dji_Motor_Type motor_type, Dji_Control_Mode mode, CONTROLLER_INTERFACE* controller);
+void DJI_Motor_Init(DJI_MOTOR_DRIVES *user_motor, CAN_DRIVES* user_can, uint8_t id,
+                    float rotor_angle_offset,Dji_Motor_Type motor_type,
+                    Dji_Control_Mode mode, CONTROLLER_INTERFACE* controller);
 
 /* 接口函数声明 --------------------------------------------------------------*/
 void DJI_Motor_Set_State(void* motor, float value);
@@ -94,3 +95,4 @@ float DJI_Motor_Get_Current(void* motor);
 
 #endif /* HAL_CAN_MODULE_ENABLED */
 #endif // USER_DJI_MOTOR_H
+

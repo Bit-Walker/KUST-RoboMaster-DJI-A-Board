@@ -1,7 +1,6 @@
 #include "../../Core/Inc/bsp.h"
 #ifdef HAL_CAN_MODULE_ENABLED
 /* 包含头文件 ----------------------------------------------------------------*/
-#include <math.h>
 #include "../user_dji_motor.h"
 
 /* 私有变量 ------------------------------------------------------------------*/
@@ -25,8 +24,10 @@ static void DJI_Motor_Handle(void* user_can);
 * @param mode                控制模式
 * @param controller          PID 或 ADRC 等控制器，开环模式下可以设置为 NULL
 */
-void DJI_Motor_Init(DJI_MOTOR_DRIVES *user_motor, CAN_DRIVES* user_can, const uint8_t id, const float rotor_angle_offset,
-                    const Dji_Motor_Type motor_type, const Dji_Control_Mode mode, CONTROLLER_INTERFACE* controller) {
+void DJI_Motor_Init(DJI_MOTOR_DRIVES *user_motor, CAN_DRIVES* user_can,
+                    const uint8_t id, const float rotor_angle_offset,
+                    const Dji_Motor_Type motor_type, const Dji_Control_Mode mode,
+                    CONTROLLER_INTERFACE* controller) {
 
     // 绑定接口
     user_motor->Set_Motor_State        = DJI_Motor_Set_State;
@@ -323,3 +324,5 @@ float DJI_Motor_Get_Current(void* motor) {
 }
 
 #endif /* HAL_CAN_MODULE_ENABLED */
+
+
