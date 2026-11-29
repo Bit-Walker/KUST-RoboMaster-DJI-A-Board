@@ -1,7 +1,11 @@
+#ifndef USER_UART_TEST
 #include "../../../Core/Inc/bsp.h"
+#endif
 #ifdef HAL_UART_MODULE_ENABLED
 /* 包含头文件 ----------------------------------------------------------------*/
+#ifndef USER_UART_TEST
 #include "../user_uart.h"
+#endif
 #include <stdio.h>
 #include <string.h>
 #include <stdarg.h>
@@ -10,6 +14,29 @@
 static UART_DRIVES *uart_drives[UART_NUM];
 static uint8_t uart_num = 0;
 static uint8_t is_init_loop_event_sign = 0;
+
+/* Circular RX stays armed across IDLE/HT/TC. Only recovery starts it again. */
+static void UART_StartRx(UART_DRIVES *uart, uint8_t use_a) {
+    uint8_t *buffer = use_a ? uart->rx_buffer_a : uart->rx_buffer_b;
+    if (HAL_UARTEx_ReceiveToIdle_DMA(uart->huart, buffer, UART_BUFFER_SIZE) == HAL_OK) {
+        uart->is_buffer_a = use_a;
+        uart->rx_dma_position = 0;
+        uart->rx_recovery_pending = 0;
+        if (uart->huart->hdmarx->Init.Mode != DMA_CIRCULAR)
+            __HAL_DMA_DISABLE_IT(uart->huart->hdmarx, DMA_IT_HT);
+    } else {
+        uart->rx_restart_failures++;
+        uart->rx_recovery_pending = 1;
+    }
+}
+
+static void UART_StoreRx(UART_DRIVES *uart, const uint8_t *data, uint16_t size) {
+    if (size == 0) return;
+    const uint16_t free_bytes = RING_BUFFER_SIZE - 1U - RingBuffer_GetLength(&uart->rx_ringBuffer);
+    if (size > free_bytes) uart->rx_overflow_bytes += size - free_bytes;
+    RingBuffer_Put(&uart->rx_ringBuffer, data, size);
+    uart->receive_new_data = 1;
+}
 
 /* 私有函数 ------------------------------------------------------------------*/
 
@@ -20,6 +47,17 @@ static uint8_t is_init_loop_event_sign = 0;
 static void UART_QueueHandle(void) {
     for (uint8_t uart_index = 0; uart_index < uart_num; uart_index++) {
         UART_DRIVES *uart = uart_drives[uart_index];
+
+        if (uart->rx_recovery_pending) {
+            /* Run outside the IRQ: RX-only abort cannot cancel an active TX
+             * or leave its queued node permanently marked SENDING. */
+            if (HAL_UART_AbortReceive(uart->huart) == HAL_OK) {
+                __HAL_UART_CLEAR_OREFLAG(uart->huart);
+                UART_StartRx(uart, uart->is_buffer_a);
+            } else {
+                uart->rx_restart_failures++;
+            }
+        }
 
         if (uart->tx_complete) {
             uart->tx_complete = 0;
@@ -40,11 +78,12 @@ static void UART_QueueHandle(void) {
         if (!Queue_IsEmpty(&uart->tx_queue)) {
             if (uart->status == UART_IDLE) {
                 const Node* temp = Queue_Pop(&uart->tx_queue);
-                if (HAL_UART_Transmit_DMA(uart->huart, (uint8_t*)temp->data, temp->len) == HAL_OK) {
-                    uart->status = UART_SENDING;
-                } else {
+                /* Publish ownership before enabling DMA/its error IRQ. */
+                uart->status = UART_SENDING;
+                if (HAL_UART_Transmit_DMA(uart->huart, (uint8_t*)temp->data, temp->len) != HAL_OK) {
                     Queue_FreeNode(uart->tx_queue.popped);
                     uart->tx_queue.popped = NULL;
+                    uart->status = UART_IDLE;
                 }
             }
         }
@@ -63,13 +102,15 @@ void UART_Init(UART_DRIVES* user_uart, UART_HandleTypeDef* huart) {
     user_uart->status = UART_IDLE;
     user_uart->tx_complete = 0;
     user_uart->is_buffer_a = 1;
+    user_uart->rx_dma_position = 0;
+    user_uart->rx_recovery_pending = 0;
 
     Queue_Init(&user_uart->tx_queue, TX_QUEUE_LEN);
 
     uart_drives[uart_num] = user_uart;
     uart_num++;
 
-    HAL_UARTEx_ReceiveToIdle_DMA(huart, user_uart->rx_buffer_a, UART_BUFFER_SIZE);
+    UART_StartRx(user_uart, 1);
 
     if (is_init_loop_event_sign == 0) {
         loop_event[loop_event_num] = &UART_QueueHandle;
@@ -191,7 +232,7 @@ void UART_Printf(UART_DRIVES* user_uart, const char* format, ...) {
     const int len = vsnprintf(buffer, sizeof(buffer), format, args);
     va_end(args);
 
-    if (len > 0 && len < sizeof(buffer)) {
+    if (len > 0 && (size_t)len < sizeof(buffer)) {
         Queue_Push(&user_uart->tx_queue, buffer, len);
     }
 }
@@ -227,8 +268,24 @@ int32_t UART_Scanf(UART_DRIVES* user_uart, const char *format, ...) {
 
 /* Parse one complete newline-terminated command, preserving partial lines.
  * Multiple queued commands are consumed one at a time by the caller. */
-int32_t UART_ScanfLine(UART_DRIVES* user_uart, const char *format, ...) {
-    static uint8_t buffer[RING_BUFFER_SIZE];
+uint16_t UART_TxPending(const UART_DRIVES* user_uart) {
+    return Queue_GetSize(&user_uart->tx_queue);
+}
+
+uint16_t UART_ReadBytes(UART_DRIVES* user_uart, uint8_t *buffer, uint16_t capacity) {
+    if (buffer == NULL || capacity == 0) return 0;
+    const uint32_t mask = __get_PRIMASK();
+    __disable_irq();
+    uint16_t count = RingBuffer_GetLength(&user_uart->rx_ringBuffer);
+    if (count > capacity) count = capacity;
+    if (count) RingBuffer_GetWith_Len(&user_uart->rx_ringBuffer, buffer, count);
+    __set_PRIMASK(mask);
+    return count;
+}
+
+int32_t UART_ReadLine(UART_DRIVES* user_uart, char *buffer, uint16_t capacity) {
+    static uint8_t line[RING_BUFFER_SIZE];
+    if (buffer == NULL || capacity == 0) return 0;
     const uint32_t mask = __get_PRIMASK();
     __disable_irq();
     const uint16_t available = RingBuffer_GetLength(&user_uart->rx_ringBuffer);
@@ -241,16 +298,26 @@ int32_t UART_ScanfLine(UART_DRIVES* user_uart, const char *format, ...) {
         }
     }
     if (line_len != 0) {
-        RingBuffer_GetWith_Len(&user_uart->rx_ringBuffer, buffer, line_len);
+        RingBuffer_GetWith_Len(&user_uart->rx_ringBuffer, line, line_len);
     }
     __set_PRIMASK(mask);
     if (line_len == 0) return -1;
-    buffer[line_len - 1] = '\0';
-    if (line_len > 1 && buffer[line_len - 2] == '\r') buffer[line_len - 2] = '\0';
+    uint16_t text_len = line_len - 1;
+    if (text_len > 0 && line[text_len - 1] == '\r') --text_len;
+    if (text_len >= capacity) { buffer[0] = '\0'; return 0; }
+    memcpy(buffer, line, text_len);
+    buffer[text_len] = '\0';
+    return text_len;
+}
+
+int32_t UART_ScanfLine(UART_DRIVES* user_uart, const char *format, ...) {
+    static char buffer[RING_BUFFER_SIZE];
+    const int32_t length = UART_ReadLine(user_uart, buffer, sizeof(buffer));
+    if (length < 0) return -1;
 
     va_list args;
     va_start(args, format);
-    const int32_t result = vsscanf((const char*)buffer, format, args);
+    const int32_t result = vsscanf(buffer, format, args);
     va_end(args);
     return result;
 }
@@ -277,20 +344,29 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size) {
 
         if (uart->huart != huart)
             continue;
-
-        if (uart->is_buffer_a) {
-            HAL_UARTEx_ReceiveToIdle_DMA(uart->huart, uart->rx_buffer_b, UART_BUFFER_SIZE);
-            __HAL_DMA_DISABLE_IT(uart->huart->hdmarx, DMA_IT_HT);
-            RingBuffer_Put(&uart->rx_ringBuffer, uart->rx_buffer_a, Size);
-            uart->is_buffer_a = 0;
-            uart->receive_new_data = 1;
+        if (Size == 0 || Size > UART_BUFFER_SIZE || uart->rx_recovery_pending) return;
+        uint8_t *buffer = uart->is_buffer_a ? uart->rx_buffer_a : uart->rx_buffer_b;
+        if (huart->hdmarx->Init.Mode == DMA_CIRCULAR) {
+            /* USART IDLE and DMA HT/TC IRQs can be serviced out of order.
+             * Read the current DMA cursor rather than an older event offset. */
+            const uint16_t remaining = (uint16_t)__HAL_DMA_GET_COUNTER(huart->hdmarx);
+            if (remaining > UART_BUFFER_SIZE) return;
+            Size = UART_BUFFER_SIZE - remaining;
+            const uint16_t previous = uart->rx_dma_position;
+            if (Size == previous) return; /* IDLE can repeat the TC/HT offset. */
+            if (Size > previous) {
+                UART_StoreRx(uart, buffer + previous, Size - previous);
+            } else {
+                UART_StoreRx(uart, buffer + previous, UART_BUFFER_SIZE - previous);
+                UART_StoreRx(uart, buffer, Size);
+            }
+            uart->rx_dma_position = Size;
         } else {
-            HAL_UARTEx_ReceiveToIdle_DMA(uart->huart, uart->rx_buffer_a, UART_BUFFER_SIZE);
-            __HAL_DMA_DISABLE_IT(uart->huart->hdmarx, DMA_IT_HT);
-            RingBuffer_Put(&uart->rx_ringBuffer, uart->rx_buffer_b, Size);
-            uart->is_buffer_a = 1;
-            uart->receive_new_data = 1;
+            if (HAL_UARTEx_GetRxEventType(huart) == HAL_UART_RXEVENT_HT) return;
+            UART_StartRx(uart, !uart->is_buffer_a);
+            UART_StoreRx(uart, buffer, Size);
         }
+        return;
     }
 }
 
@@ -301,23 +377,14 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart) {
         if (uart->huart != huart)
             continue;
 
-        HAL_UART_DMAStop(huart);
-        const DMA_HandleTypeDef *hdma = huart->hdmarx;
-        __HAL_DMA_DISABLE(hdma);
-        __HAL_UART_CLEAR_OREFLAG(huart);
-        __HAL_UART_CLEAR_NEFLAG(huart);
-        __HAL_UART_CLEAR_FEFLAG(huart);
-        __HAL_UART_CLEAR_IDLEFLAG(huart);
-
-        if (uart->is_buffer_a) {
-            HAL_UARTEx_ReceiveToIdle_DMA(uart->huart, uart->rx_buffer_b, UART_BUFFER_SIZE);
-            __HAL_DMA_DISABLE_IT(uart->huart->hdmarx, DMA_IT_HT);
-            uart->is_buffer_a = 0;
-        } else {
-            HAL_UARTEx_ReceiveToIdle_DMA(uart->huart, uart->rx_buffer_a, UART_BUFFER_SIZE);
-            __HAL_DMA_DISABLE_IT(uart->huart->hdmarx, DMA_IT_HT);
-            uart->is_buffer_a = 1;
-        }
+        uart->rx_error_count++;
+        uart->rx_recovery_pending = 1;
+        /* A TX DMA error ends hardware TX without its ordinary completion.
+         * Release the failed queued node once in the main loop. RX errors
+         * while TX is busy deliberately leave that transmission untouched. */
+        if ((huart->ErrorCode & HAL_UART_ERROR_DMA) && huart->gState == HAL_UART_STATE_READY &&
+            uart->status == UART_SENDING && uart->tx_queue.popped)
+            uart->tx_complete = 1;
         break;
     }
 }

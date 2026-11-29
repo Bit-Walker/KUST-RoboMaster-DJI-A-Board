@@ -36,6 +36,11 @@ typedef struct {
     UART_Status status;                           /* UART 状态 */
     volatile uint8_t tx_complete;                 /* DMA 完成，交主循环释放队列节点 */
     uint8_t is_buffer_a;                          /* 当前使用缓冲区是否是 A 标志 */
+    uint16_t rx_dma_position;                     /* Circular DMA: last consumed offset, 0..UART_BUFFER_SIZE */
+    volatile uint8_t rx_recovery_pending;
+    volatile uint32_t rx_error_count;
+    volatile uint32_t rx_overflow_bytes;
+    volatile uint32_t rx_restart_failures;
     uint8_t rx_buffer_a[UART_BUFFER_SIZE];        /* 接收缓冲区 A */
     uint8_t rx_buffer_b[UART_BUFFER_SIZE];        /* 接收缓冲区 B */
     RING_BUFFER rx_ringBuffer;                    /* 接收环形缓冲区 */
@@ -61,6 +66,9 @@ uint16_t UART_GetAllDate(UART_DRIVES* user_uart, uint8_t *data);
 void UART_Printf(UART_DRIVES* user_uart, const char* format, ...);
 int32_t UART_Scanf(UART_DRIVES* user_uart, const char *format, ...);
 int32_t UART_ScanfLine(UART_DRIVES* user_uart, const char *format, ...);
+int32_t UART_ReadLine(UART_DRIVES* user_uart, char *buffer, uint16_t capacity);
+uint16_t UART_ReadBytes(UART_DRIVES* user_uart, uint8_t *buffer, uint16_t capacity);
+uint16_t UART_TxPending(const UART_DRIVES* user_uart);
 
 #endif /* HAL_UART_MODULE_ENABLED */
 #endif // USER_UART_H

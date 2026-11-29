@@ -1,0 +1,3 @@
+C:/Users/Koren/RoboMaster/KUST-RoboMaster-DJI-A-Board/build/serial-link-20261018/CMakeFiles/DJI-A-Board.elf.dir
+C:/Users/Koren/RoboMaster/KUST-RoboMaster-DJI-A-Board/build/serial-link-20261018/CMakeFiles/edit_cache.dir
+C:/Users/Koren/RoboMaster/KUST-RoboMaster-DJI-A-Board/build/serial-link-20261018/CMakeFiles/rebuild_cache.dir

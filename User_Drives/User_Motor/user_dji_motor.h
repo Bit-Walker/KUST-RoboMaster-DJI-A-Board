@@ -10,7 +10,11 @@
 #include "../../User_Algorithm/User_Controller/user_controller.h"
 
 /* 宏定义 --------------------------------------------------------------------*/
+#ifndef MOTOR_EXECUTE_PERIOD
+/* CAN1 has five 1 kHz feedback streams plus two command groups. Keep 500 Hz
+ * command groups by default; 1 ms is configurable after CAN load validation. */
 #define MOTOR_EXECUTE_PERIOD          (  2  )
+#endif
 
 #define GM6020_CURRENT_CONTROL_ID_1   (0x1FE)
 #define GM6020_CURRENT_CONTROL_ID_2   (0x2FE)

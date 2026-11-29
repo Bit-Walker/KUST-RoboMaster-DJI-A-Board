@@ -154,8 +154,7 @@ int main(void)
   DJI_Motor_Init(&user_right_motor,  &user_can_1, 4, 0.0f, GM6020, OpenLoop_current, NULL);
 
   // 初始化踏板电机
-  PID_Init(&user_pid_1, 800.0f, 0.0f, 500.0f, 5000.0f,0.0f);
-  DJI_Motor_Init(&user_pedal_motor,  &user_can_1, 5, 0.0f, GM6020, Rotor_angle, (CONTROLLER_INTERFACE*)&user_pid_1);
+  DJI_Motor_Init(&user_pedal_motor, &user_can_1, 5, 0.0f, GM6020, OpenLoop_current, NULL);
 
   // 初始化PWM 输出
   PWM_Init(&user_pwm_1, &htim2, TIM_CHANNEL_1, PWM_32BIT, TIM2_CLK);
@@ -177,6 +176,7 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
+    // __LDREXW();
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
