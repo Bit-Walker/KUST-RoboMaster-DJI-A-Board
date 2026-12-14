@@ -57,7 +57,8 @@ void LED_Blink_Callback(void *arg) {
 }
 
 // 大疆电机
-DJI_MOTOR_DRIVES user_top_motor    = {0};
-DJI_MOTOR_DRIVES user_bottom_motor = {0};
-DJI_MOTOR_DRIVES user_left_motor   = {0};
-DJI_MOTOR_DRIVES user_right_motor  = {0};
+DJI_MOTOR_DRIVES user_motor = {0};
+
+// PID 控制器
+PID_Controller user_pid_controller = {0};
+

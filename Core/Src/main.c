@@ -23,6 +23,8 @@
 /* USER CODE BEGIN Includes */
 #include  "bsp.h"
 #include <stdio.h>
+
+#include "../../User_Algorithm/User_Controller/user_pid.h"
 #include "../../User_Lib/user_music.h"
 
 /* USER CODE END Includes */
@@ -138,17 +140,22 @@ int main(void)
   Buzzer_Init(&user_buzzer_1, &htim12, TIM_CHANNEL_1, 90000000);
   
   // 初始化启动音乐
-  StartupMusic_Init(&user_startup_music, &user_buzzer_1, &user_startup_music_task, dji_starting_music, sizeof(dji_starting_music) / sizeof(dji_starting_music[0]));
-  // StartupMusic_Start(&user_startup_music);
+  StartupMusic_Init(&user_startup_music, &user_buzzer_1, &user_startup_music_task, bad_apple, sizeof(bad_apple) / sizeof(bad_apple[0]));
+  StartupMusic_Start(&user_startup_music);
 
   SysTick_InitTask(&LED_Blink_Task, &user_red_led, 10, 800, Task_REPEAT, LED_Blink_Callback);
   SysTick_StartTask(&LED_Blink_Task);
 
+  // PID 控制器
+  // PID_Init(&user_pid_controller, 64.0f, 0.0f, 512.0f, 5000.0f, 0.0f);
+  PID_Init(&user_pid_controller, 16.0f, 1.0f, 64.0f, 6000.0f, 5000.0f);
+
+
   // 大疆电机
-  DJI_Motor_Init(&user_top_motor,    &user_can_1, 3, 0.0f, GM6020, OpenLoop_current, NULL);
-  DJI_Motor_Init(&user_bottom_motor, &user_can_1, 2, 0.0f, GM6020, OpenLoop_current, NULL);
-  DJI_Motor_Init(&user_left_motor,   &user_can_1, 6, 0.0f, GM6020, OpenLoop_current, NULL);
-  DJI_Motor_Init(&user_right_motor,  &user_can_1, 4, 0.0f, GM6020, OpenLoop_current, NULL);
+  // DJI_Motor_Init(&user_motor, &user_can_1, 1, 0.0f, M3508_direct, Rotor_angle, (CONTROLLER_INTERFACE*)&user_pid_controller);
+  DJI_Motor_Init(&user_motor, &user_can_1, 1, 0.0f, M3508_direct, Rotor_speed, (CONTROLLER_INTERFACE*)&user_pid_controller);
+
+  DJI_Motor_Set_State(&user_motor, 60.0f);
 
   /* USER CODE END 2 */
 
