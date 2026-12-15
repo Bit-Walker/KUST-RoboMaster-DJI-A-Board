@@ -11,15 +11,22 @@
 ```bash
 # 主要 IDE：STM32CubeIDE — 打开 DJI-A-Board.ioc，生成代码，在 IDE 中构建
 # CMake 命令行构建（需要 STM32CubeCLT 或 arm-none-eabi-gcc 工具链）：
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
-ninja -C build
+cmake -S . -B cmake-build-debug
+cmake --build cmake-build-debug
 
-# ST-Link 烧录（OpenOCD）：
-openocd -f "DJI-A-Board Debug.cfg" -c "program build/DJI-A-Board.elf verify reset exit"
+# CMake 使用 GLOB_RECURSE 收集源文件：新增或删除 .c 后需重新执行 cmake -S . -B ...
+
+# ST-Link 烧录（STM32CubeProgrammer CLI）：
+"/c/ST/STM32CubeCLT_1.22.0/STM32CubeProgrammer/bin/STM32_Programmer_CLI.exe" -c port=SWD -w cmake-build-debug/DJI-A-Board.elf -v -rst
+
+# 运行时通过 SWD 读写 RAM（HOTPLUG 不触发复位），可用于观察全局结构体/修改测试目标：
+"/c/ST/STM32CubeCLT_1.22.0/STM32CubeProgrammer/bin/STM32_Programmer_CLI.exe" -c port=SWD mode=HOTPLUG -u <addr> <size> <out.bin>
 
 # 静态分析（cppcheck 已安装在项目本地 .claude/tools/cppcheck/）：
 .claude/tools/cppcheck/PFiles/Cppcheck/cppcheck.exe --enable=all --suppress=missingIncludeSystem -I Core/Inc -I Drivers/STM32F4xx_HAL_Driver/Inc Core/ User_*/
 ```
+
+单文件快速检查可用 `arm-none-eabi-gcc -c <file.c>` 并加上 CMakeLists 中的 `-I`/`-D` 参数，建议附带 `-Wall -Wextra -Wshadow`；结构体布局可用 `arm-none-eabi-gdb -batch <elf> -ex "ptype /o <TYPE>"` 查看。
 
 **CubeMX 代码生成规则**：`.ioc` 文件是外设配置的唯一真相源。CubeMX 生成代码后，`main.c`、`stm32f4xx_it.c`、`stm32f4xx_hal_msp.c`、`CMakeLists.txt` 会被覆盖。用户代码只能放在 `/* USER CODE BEGIN ... */` 和 `/* USER CODE END ... */` 标记之间——**绝对不要在这些标记之外编辑** CubeMX 管理的文件。
 
@@ -55,7 +62,10 @@ openocd -f "DJI-A-Board Debug.cfg" -c "program build/DJI-A-Board.elf verify rese
 
 ### SysTick 任务调度器
 
-`user_systick.c` 管理最多 32 个定时任务。支持单次和重复模式，可配置周期。用于 LED 闪烁、启动音乐播放等。通过 `SysTick_InitTask()` / `SysTick_StartTask()` 配置。
+`user_systick.c` 管理最多 32 个定时任务。支持单次和重复模式，可配置周期。通过 `SysTick_InitTask()` / `SysTick_StartTask()` 配置。
+
+- 电机驱动（DJI/瓴控）会在 `*_Motor_Init()` 中按 CAN 总线自动注册 SysTick 任务（`DJI_MOTOR_EXECUTE_PERIOD` / `LK_MOTOR_EXECUTE_PERIOD`，默认 2ms，初始延迟 100ms），任务结构体用静态数组存放；不要在 `SysTick_Handler` 中手动调用电机 `*_Motor_Execute`。
+- SysTick 在 `HAL_Init()` 阶段就已启动，早于 `main()` 里的驱动初始化；不要在 SysTick 回调中访问尚未初始化的驱动对象（例如 `CAN_Send` 的发送队列未初始化会导致 HardFault）。
 
 ### 驱动架构
 
@@ -68,9 +78,19 @@ openocd -f "DJI-A-Board Debug.cfg" -c "program build/DJI-A-Board.elf verify rese
 
 所有驱动遵循统一模式：结构体 → `_Init()` → `_Set*()`/`_Get*()` → 回调注册。
 
+- `MOTOR_DRIVES_INTERFACE_FUNC`（`User_Drives/User_Motor/user_motor.h`）的函数指针签名必须严格匹配（如 `void (*)(void*, float)`），不要给接口参数加 `const`；在接口宏中新增字段后，需要在每个电机驱动的 `Init()` 中绑定对应实现。
+- 瓴控（LK-TECH）MG 系列驱动要点（`user_lk_motor.c/h`）：
+  - CAN 标准帧 8 字节，指令 ID 为 `0x140 + ID`，反馈 ID 在 V2.35 为 `0x140 + ID`、V2.36 为 `0x180 + ID`，驱动两者都兼容。
+  - MG4010E V3 双编码器：状态 2 的 `encoder` 是**输出轴**编码器（18 位取高 16 位，65536 计数 = 输出轴 360°）；状态 2 的 `speed` 以及位置/速度控制指令使用**电机轴**单位。驱动对上层统一用输出轴角度（度）和转速（rpm），内部通过 `gear_ratio` 换算（MG4010E-i10 为 10）。
+  - 单圈位置控制周期是输出轴 0~360°；发送首帧运动指令前必须先发 `0x9C` 读状态 2 并等待 `encoder_synced`，否则电机按错误的首帧方向运行，且同目标下后续方向字节不会让它反向。
+  - 过压等保护触发后电机进入关闭状态（`motor_state = 0x10`），只回复不执行，需要 `0x9B` 清除错误后再 `0x88` 运行。
+
 ### 算法层
 
-`User_Algorithm/` 包含纯计算模块（PID、FIR、牛顿法、坐标变换、互补滤波）。这些模块不依赖硬件，可以通过 mock HAL 头文件在 PC 上进行单元测试。
+`User_Algorithm/` 包含纯计算模块（PID、FIR、牛顿法、坐标变换、互补滤波、`user_math` 限幅/取整、`User_Motion/user_trapezoid` 梯形速度规划），不依赖硬件。
+
+- 限幅和四舍五入统一使用 `user_math.h` 的 `Math_Clamp`/`Math_ClampInt`/`Math_Round`；角度归一化使用 `user_coord.h` 的 `Math_WrapAngleDeg`/`Math_WrapAngleRad`，不要重复实现。
+- 协议/串口帧的多字节编解码统一使用 `User_Architect/user_codec.h`（支持大小端和任意位宽，并提供 8/16/32 位便捷函数）。编码函数按位或写入，目标缓冲区必须先清零；字节内按 MSB→LSB 处理，连续按 1 位解码时顺序是 bit7 → bit0。
 
 ### CCMRAM
 
@@ -88,7 +108,7 @@ openocd -f "DJI-A-Board Debug.cfg" -c "program build/DJI-A-Board.elf verify rese
 | CAN2 | PB13(RX) PD1(TX) | 云台电机 | 1 Mbps |
 | USART1 | PB6(TX) PB7(RX) | DBUS 遥控器 | 100k 波特率，偶校验 |
 | USART3 | PC10(TX) PC11(RX) | 通用串口 | 115200 |
-| USART6 | PG14(TX) PG9(RX) | 调试/ROS 串口 | 115200 |
+| USART6 | PG14(TX) PG9(RX) | 调试/ROS 串口 | 921600 |
 | TIM2 CH1 | PA0 | 右电机 PWM | 50 Hz，16 位 |
 | TIM2 CH2 | PA1 | 左电机 PWM | 50 Hz，16 位 |
 | TIM12 CH1 | PH6 | 蜂鸣器 PWM | 变频 |
@@ -101,10 +121,11 @@ openocd -f "DJI-A-Board Debug.cfg" -c "program build/DJI-A-Board.elf verify rese
 
 ## 代码约定
 
-- 用户代码使用中文注释
-- 变量命名：局部变量 `snake_case`，结构体成员 `PascalCase`（如 `loop_event_num`、`UART_DRIVES`）
+- 用户代码使用中文注释，注释保持简洁，重点写清单位、量程和协议约束即可
+- 命名：变量/结构体成员 `snake_case`，类型名带模块前缀（如 `PID_Controller`、`UART_DRIVES`、`LK_MOTOR_DRIVES`）
 - 自定义驱动类型以 `_DRIVES` 结尾（如 `UART_DRIVES`、`PWM_DRIVES`、`LED_DRIVES`）
 - 函数前缀与模块名一致：`PID_*`、`UART_*`、`CAN_*`、`PWM_*`、`Queue_*`
+- 头文件只放类型和函数声明，实现放到对应 `.c` 文件，不在头文件中定义 `static inline` 函数
 - `main.c` 中的 CubeMX 用户区域：`/* USER CODE BEGIN 0 */` 到 `/* USER CODE BEGIN 4 */`，以及 `/* USER CODE BEGIN WHILE */`
 - 优先使用零填充初始化（`= {0}`），而非逐成员显式初始化
 
