@@ -43,6 +43,7 @@
 #define ADC_CALLBACK_NUM      (8)         /* 最大回调函数数量 */
 
 #define DJI_MOTOR_NUM         (16)        /* 大疆电机最大挂载数量 */
+#define LK_MOTOR_NUM          (16)        /* 瓴控电机最大挂载数量 */
 
 #define STP23_NUM             (5)         /* 开发板最多可挂载的 STP23 单点激光测距传感器数量 该传感器需要独占串口 */
 #define STP23_CALLBACK_NUM    (8)         /* STP23 单点激光测距模块每个实例的最大回调函数数量 */

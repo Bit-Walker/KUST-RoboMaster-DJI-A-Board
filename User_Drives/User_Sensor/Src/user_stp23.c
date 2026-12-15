@@ -47,12 +47,12 @@ static void STP23_Handle(void* user_uart) {
             CODEC codec = {0};
             Codec_Init(&codec, stp23->rx_buffer, Little_Endian);
             Codec_Decode_Skip(&codec, 16);
-            stp23->temperature = Codec_Decode_Unsigned(&codec, 16);
+            stp23->temperature = Codec_Decode_Uint16(&codec);
             Codec_Decode_Skip(&codec, 16);
 
             float distance = 0.0f;
             for (uint8_t i = 0; i < 12; i++) {
-                stp23->raw_distance[i] = Codec_Decode_Unsigned(&codec, 16);
+                stp23->raw_distance[i] = Codec_Decode_Uint16(&codec);
                 distance += (float)stp23->raw_distance[i] / 12.0f;
                 Codec_Decode_Skip(&codec, 8);
             }

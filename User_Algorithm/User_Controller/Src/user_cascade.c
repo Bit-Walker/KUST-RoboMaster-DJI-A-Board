@@ -1,5 +1,6 @@
 /* 包含头文件 ----------------------------------------------------------------*/
 #include "../user_cascade.h"
+#include "../../user_math.h"
 #include <string.h>
 
 /* 函数体 --------------------------------------------------------------------*/
@@ -74,11 +75,7 @@ float Cascade_Controller_Calculate(void* controller, const float outer_feedback,
     cascade->output = inner->Calculate(cascade->inner_controller, inner_feedback, 0.0f);
 
     // 输出限幅
-    if (cascade->output > cascade->max_out) {
-        cascade->output = cascade->max_out;
-    } else if (cascade->output < -cascade->max_out) {
-        cascade->output = -cascade->max_out;
-    }
+    cascade->output = Math_Clamp(cascade->output, -cascade->max_out, cascade->max_out);
 
     return cascade->output;
 }

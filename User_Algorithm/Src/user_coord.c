@@ -2,6 +2,93 @@
 #include "../user_coord.h"
 #include <math.h>
 
+/* 数学工具函数 --------------------------------------------------------------*/
+/**
+ * @brief  弧度角归一化到 [-π, π]
+ * @param  rad: 弧度角
+ * @retval 归一化后的弧度角
+ */
+float Math_WrapAngleRad(const float rad) {
+    return (-PI <= rad && rad <= PI) ? rad : rad - TWO_PI * floorf(rad * INV_TWO_PI + 0.5f);
+}
+
+/**
+ * @brief  角度归一化到 [-180°, 180°]
+ * @param  deg: 角度
+ * @retval 归一化后的角度
+ */
+float Math_WrapAngleDeg(const float deg) {
+    return (-180.0f <= deg && deg <= 180.0f) ? deg : deg - 360.0f * floorf(deg * INV_360 + 0.5f);
+}
+
+/**
+ * @brief  角度转弧度
+ * @param  deg: 角度
+ * @retval 弧度
+ */
+float Math_Deg2Rad(const float deg) {
+    return deg * DEG_TO_RAD_FACTOR;
+}
+
+/**
+ * @brief  弧度转角度
+ * @param  rad: 弧度
+ * @retval 角度
+ */
+float Math_Rad2Deg(const float rad) {
+    return rad * RAD_TO_DEG_FACTOR;
+}
+
+/**
+ * @brief  快速求平方根的倒数
+ * @param  x: 输入值
+ * @retval 1 / sqrt(x)
+ */
+float FastInvSqrt(const float x) {
+    return 1.0f / sqrtf(x);
+}
+
+/* 向量基础运算函数 ----------------------------------------------------------*/
+/**
+ * @brief  计算两向量点积
+ * @param  p1: 向量1
+ * @param  p2: 向量2
+ * @retval 点积
+ */
+float DotProduct_Cartesian(const CartesianCoord_Point* p1, const CartesianCoord_Point* p2) {
+    return p1->x * p2->x + p1->y * p2->y + p1->z * p2->z;
+}
+
+/**
+ * @brief  向量相加
+ * @param  p1: 向量1
+ * @param  p2: 向量2
+ * @param  result: 结果向量
+ */
+void Add_Cartesian(const CartesianCoord_Point* p1, const CartesianCoord_Point* p2, CartesianCoord_Point* result) {
+    result->x = p1->x + p2->x;      result->y = p1->y + p2->y;      result->z = p1->z + p2->z;
+}
+
+/**
+ * @brief  向量相减
+ * @param  p1: 向量1
+ * @param  p2: 向量2
+ * @param  result: 结果向量
+ */
+void Subtract_Cartesian(const CartesianCoord_Point* p1, const CartesianCoord_Point* p2, CartesianCoord_Point* result) {
+    result->x = p1->x - p2->x;      result->y = p1->y - p2->y;      result->z = p1->z - p2->z;
+}
+
+/**
+ * @brief  向量缩放
+ * @param  point: 输入向量
+ * @param  scale: 缩放系数
+ * @param  result: 结果向量
+ */
+void Scale_Cartesian(const CartesianCoord_Point* point, const float scale, CartesianCoord_Point* result) {
+    result->x = point->x * scale;   result->y = point->y * scale;   result->z = point->z * scale;
+}
+
 /* 笛卡尔坐标运算函数 ----------------------------------------------------------*/
 /**
  * @brief  计算两点间欧氏距离

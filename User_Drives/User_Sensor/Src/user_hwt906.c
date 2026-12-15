@@ -77,10 +77,10 @@ static void HWT906_Handle(void* user_uart){
                 CODEC codec = {0};
                 Codec_Init(&codec, buf, Little_Endian);
                 Codec_Decode_Skip(&codec, 16);
-                hwt906->user_acceleration.acceleration_x = (short)Codec_Decode_Signed(&codec, 16);
-                hwt906->user_acceleration.acceleration_y = (short)Codec_Decode_Signed(&codec, 16);
-                hwt906->user_acceleration.acceleration_z = (short)Codec_Decode_Signed(&codec, 16);
-                hwt906->user_acceleration.temperature    = (short)Codec_Decode_Signed(&codec, 16);
+                hwt906->user_acceleration.acceleration_x = Codec_Decode_Int16(&codec);
+                hwt906->user_acceleration.acceleration_y = Codec_Decode_Int16(&codec);
+                hwt906->user_acceleration.acceleration_z = Codec_Decode_Int16(&codec);
+                hwt906->user_acceleration.temperature    = Codec_Decode_Int16(&codec);
                 break;
             }
 
@@ -88,10 +88,10 @@ static void HWT906_Handle(void* user_uart){
                 CODEC codec = {0};
                 Codec_Init(&codec, buf, Little_Endian);
                 Codec_Decode_Skip(&codec, 16);
-                hwt906->user_angular_velocity.angular_velocity_x = (short)Codec_Decode_Signed(&codec, 16);
-                hwt906->user_angular_velocity.angular_velocity_y = (short)Codec_Decode_Signed(&codec, 16);
-                hwt906->user_angular_velocity.angular_velocity_z = (short)Codec_Decode_Signed(&codec, 16);
-                hwt906->user_angular_velocity.voltage            = (short)Codec_Decode_Signed(&codec, 16);
+                hwt906->user_angular_velocity.angular_velocity_x = Codec_Decode_Int16(&codec);
+                hwt906->user_angular_velocity.angular_velocity_y = Codec_Decode_Int16(&codec);
+                hwt906->user_angular_velocity.angular_velocity_z = Codec_Decode_Int16(&codec);
+                hwt906->user_angular_velocity.voltage            = Codec_Decode_Int16(&codec);
                 break;
             }
 
@@ -99,10 +99,10 @@ static void HWT906_Handle(void* user_uart){
                 CODEC codec = {0};
                 Codec_Init(&codec, buf, Little_Endian);
                 Codec_Decode_Skip(&codec, 16);
-                hwt906->user_angle.angle_x = (float)Codec_Decode_Unsigned(&codec, 16) / 32768.0f * 180.0f;
-                hwt906->user_angle.angle_y = (float)Codec_Decode_Unsigned(&codec, 16) / 32768.0f * 180.0f;
-                hwt906->user_angle.angle_z = (float)Codec_Decode_Unsigned(&codec, 16) / 32768.0f * 180.0f;
-                hwt906->user_angle.version = (short)Codec_Decode_Unsigned(&codec, 16);
+                hwt906->user_angle.angle_x = (float)Codec_Decode_Uint16(&codec) / 32768.0f * 180.0f;
+                hwt906->user_angle.angle_y = (float)Codec_Decode_Uint16(&codec) / 32768.0f * 180.0f;
+                hwt906->user_angle.angle_z = (float)Codec_Decode_Uint16(&codec) / 32768.0f * 180.0f;
+                hwt906->user_angle.version = (short)Codec_Decode_Uint16(&codec);
                 break;
             }
 

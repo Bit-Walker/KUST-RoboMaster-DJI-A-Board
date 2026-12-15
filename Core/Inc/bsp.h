@@ -53,22 +53,14 @@ void LED_Blink_Callback(void *arg);
 
 // 大疆电机
 #include "../../User_Drives/User_Motor/user_dji_motor.h"
-extern DJI_MOTOR_DRIVES user_top_motor;
-extern DJI_MOTOR_DRIVES user_bottom_motor;
-extern DJI_MOTOR_DRIVES user_left_motor;
-extern DJI_MOTOR_DRIVES user_right_motor;
+extern DJI_MOTOR_DRIVES user_motor;
 
-extern DJI_MOTOR_DRIVES user_pedal_motor;
-
-// PWM 输出
-#include "../../User_Drives/User_Peripheral/user_pwm.h"
-extern PWM_DRIVES user_pwm_1;
-extern PWM_DRIVES user_pwm_2;
-extern PWM_DRIVES user_pwm_3;
-extern PWM_DRIVES user_pwm_4;
+// 瓴控电机
+#include "../../User_Drives/User_Motor/user_lk_motor.h"
+extern LK_MOTOR_DRIVES user_lk_motor;
 
 // PID 控制器
 #include "../../User_Algorithm/User_Controller/user_pid.h"
-extern PID_Controller user_pid_1;
+extern PID_Controller user_pid_controller;
 
 #endif // USER_BSP_H

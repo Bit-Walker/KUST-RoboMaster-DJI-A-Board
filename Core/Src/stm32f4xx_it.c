@@ -24,7 +24,6 @@
 /* USER CODE BEGIN Includes */
 #include "bsp.h"
 #include "../../User_Algorithm/user_coord.h"
-#include "../../User_Application/user_host_link.h"
 
 /* USER CODE END Includes */
 
@@ -197,7 +196,10 @@ void PendSV_Handler(void)
 void SysTick_Handler(void)
 {
   /* USER CODE BEGIN SysTick_IRQn 0 */
-  HostLink_Tick();
+
+  DJI_Motor_Execute(&user_can_1);
+  LK_Motor_Execute(&user_can_1);
+
   /* USER CODE END SysTick_IRQn 0 */
   HAL_IncTick();
   /* USER CODE BEGIN SysTick_IRQn 1 */

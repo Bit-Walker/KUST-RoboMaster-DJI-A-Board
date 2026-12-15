@@ -24,7 +24,8 @@
 │   └── user_JScope_Transmit.c/h    # JScope 数据传输
 ├── User_Algorithm/
 │   │   ├── user_coord.c/h          # 坐标变换
-│   │   └── user_fir.c/h            # FIR 滤波器
+│   │   ├── user_fir.c/h            # FIR 滤波器
+│   │   └── user_math.c/h           # 数学工具（限幅、四舍五入等）
 │   └── User_Controller/
 │       ├── user_pid.c/h            # 位置式 PID
 │       ├── user_inc_pid.c/h        # 增量式 PID
@@ -46,7 +47,8 @@
 │   ├── user_pwm.c/h                # PWM 输出
 │   ├── user_uart.c/h               # UART 通信
 │   └── User_Motor/                 # 电机驱动模块
-│       └── user_dji_motor.c/h      # 大疆电机驱动
+│       ├── user_dji_motor.c/h      # 大疆电机驱动
+│       └── user_lk_motor.c/h       # 瓴控电机驱动
 └── User_Lib/
     └── user_music.h                # 启动音乐
 ```

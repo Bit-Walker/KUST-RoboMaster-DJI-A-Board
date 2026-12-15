@@ -2,6 +2,7 @@
 #ifdef HAL_CAN_MODULE_ENABLED
 /* 包含头文件 ----------------------------------------------------------------*/
 #include "../user_dji_motor.h"
+#include "../../../User_Algorithm/user_math.h"
 
 /* 私有变量 ------------------------------------------------------------------*/
 #define BUS_VOLTAGE 24.0f
@@ -196,8 +197,7 @@ static void DJI_Motor_Execute(void* user_can) {
         }
 
         const int16_t current_limit = (int16_t)(motor->power_limit / BUS_VOLTAGE / 3.0f * 16384.0f);
-        if (current_target > current_limit)  current_target = (int16_t) current_limit;
-        if (current_target < -current_limit) current_target = (int16_t)-current_limit;
+        current_target = (int16_t)Math_ClampInt(current_target, -current_limit, current_limit);
 
         switch (motor->ctrl_id) {
             case GM6020_CURRENT_CONTROL_ID_1:
