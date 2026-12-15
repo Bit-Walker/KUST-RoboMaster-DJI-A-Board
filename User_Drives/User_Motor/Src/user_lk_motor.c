@@ -10,9 +10,12 @@
 /* 私有变量 ------------------------------------------------------------------*/
 static LK_MOTOR_DRIVES* motor_drives[LK_MOTOR_NUM];
 static uint8_t motor_num = 0;
+static SysTick_Task execute_tasks[CAN_NUM];
+static uint8_t execute_task_num = 0;
 
 /* 私有函数声明 --------------------------------------------------------------*/
 static void LK_Motor_Handle(void* user_can);
+static void LK_Motor_Execute(void* user_can);
 
 /* 私有函数 ------------------------------------------------------------------*/
 
@@ -30,8 +33,8 @@ static float LK_Motor_Current_Per_LSB(const LK_MOTOR_DRIVES *motor) {
 * @param max_speed_rpm 最大转速 单位：rpm
 * @return maxSpeed 控制值，单位：dps
 */
-static uint16_t LK_Motor_Max_Speed_To_Control(const float max_speed_rpm) {
-    const float max_speed_dps = Math_Clamp(max_speed_rpm * LK_MOTOR_RPM_TO_DPS, 1.0f, (float)UINT16_MAX);
+static uint16_t LK_Motor_Max_Speed_To_Control(const float max_speed_rpm, const float gear_ratio) {
+    const float max_speed_dps = Math_Clamp(max_speed_rpm * gear_ratio * LK_MOTOR_RPM_TO_DPS, 1.0f, (float)UINT16_MAX);
     return (uint16_t)Math_Round(max_speed_dps);
 }
 
@@ -65,11 +68,13 @@ static void LK_Motor_Parse_Status2(LK_MOTOR_DRIVES *motor, const uint8_t *data) 
     motor->rotor_angle    = Codec_Decode_Uint16(&codec);
 
     const int32_t resolution = (int32_t)motor->encoder_resolution;
+    // 状态 2 编码器为输出轴编码器：一圈对应输出轴 360°
+    const float angle_per_count = 360.0f / (float)resolution;
 
     if (!motor->encoder_synced) {
         motor->encoder_synced = 1;
         // 首次反馈以编码器当前绝对角度初始化多圈角度
-        motor->total_angle = (float)motor->rotor_angle * 360.0f / (float)resolution;
+        motor->total_angle = (float)motor->rotor_angle * angle_per_count + motor->rotor_angle_offset;
     } else {
         int32_t delta_angle = (int32_t)motor->rotor_angle - (int32_t)last_rotor_angle;
 
@@ -79,11 +84,8 @@ static void LK_Motor_Parse_Status2(LK_MOTOR_DRIVES *motor, const uint8_t *data) 
             delta_angle += resolution;
         }
 
-        motor->total_angle += (float)delta_angle * 360.0f / (float)resolution;
+        motor->total_angle += (float)delta_angle * angle_per_count;
     }
-
-    motor->total_angle += motor->rotor_angle_offset;
-    motor->rotor_angle_offset = 0.0f;
 }
 
 /**
@@ -152,19 +154,21 @@ static void LK_Motor_Handle(void* user_can) {
 * @param user_can            CAN 总线结构体指针
 * @param id                  电机 ID (1 ~ 32)
 * @param rotor_angle_offset  电机零点偏移量 单位：角度
+* @param gear_ratio          减速比
 * @param motor_type          电机系列
 * @param mode                控制模式
 * @param encoder_bits        编码器位数
 * @note  电机上电后默认处于开启状态，若之前被 0x80 指令关闭，需调用 LK_Motor_Run 重新开启
 */
 void LK_Motor_Init(LK_MOTOR_DRIVES *lk_motor, CAN_DRIVES* user_can, const uint8_t id, const float rotor_angle_offset,
-                   const Lk_Motor_Type motor_type, const Lk_Control_Mode mode, const Lk_Encoder_Bits encoder_bits) {
+                   const float gear_ratio, const Lk_Motor_Type motor_type, const Lk_Control_Mode mode, const Lk_Encoder_Bits encoder_bits) {
 
     memset(lk_motor, 0, sizeof(LK_MOTOR_DRIVES));
 
     // 绑定接口
     lk_motor->Set_Motor_State = LK_Motor_Set_State;
     lk_motor->Set_Power_Limit = LK_Motor_Set_Power_Limit;
+    lk_motor->Set_Rotor_Angle_Offset = LK_Motor_Set_Rotor_Angle_Offset;
     lk_motor->Get_Power_Limit = LK_Motor_Get_Power_Limit;
     lk_motor->Get_Motor_Speed = LK_Motor_Get_Speed;
     lk_motor->Get_Motor_Angle = LK_Motor_Get_Angle;
@@ -173,6 +177,7 @@ void LK_Motor_Init(LK_MOTOR_DRIVES *lk_motor, CAN_DRIVES* user_can, const uint8_
     lk_motor->can = user_can;
     lk_motor->id = id;
     lk_motor->motor_type = motor_type;
+    lk_motor->gear_ratio = gear_ratio;
     lk_motor->control_mode = mode;
     lk_motor->ctrl_id = LK_MOTOR_CTRL_ID_BASE + id;
     lk_motor->fdb_id = LK_MOTOR_FDB_ID_BASE + id;
@@ -209,24 +214,41 @@ void LK_Motor_Init(LK_MOTOR_DRIVES *lk_motor, CAN_DRIVES* user_can, const uint8_
         motor_num++;
     }
 
-    if (is_callback_register == 0)
+    if (is_callback_register == 0) {
         CAN_RegisterCallback(user_can, LK_Motor_Handle);
+
+        if (execute_task_num < CAN_NUM) {
+            SysTick_Task *task = &execute_tasks[execute_task_num++];
+            SysTick_InitTask(task, user_can, 100, LK_MOTOR_EXECUTE_PERIOD, Task_REPEAT, LK_Motor_Execute);
+            SysTick_StartTask(task);
+        }
+    }
 }
 
 /**
 * @brief 执行电机控制指令
 * @param user_can CAN 总线驱动结构体指针
+* @note
 */
-void LK_Motor_Execute(CAN_DRIVES* user_can) {
+static void LK_Motor_Execute(void* user_can) {
+    CAN_DRIVES *can = (CAN_DRIVES*)user_can;
+
     for (uint8_t motor_index = 0; motor_index < motor_num; motor_index++) {
         const LK_MOTOR_DRIVES *motor = motor_drives[motor_index];
-        if (motor->can != user_can)
+        if (motor->can != can)
             continue;
 
         uint8_t frame[8] = {0};
         uint8_t send = 1;
         CODEC codec;
         Codec_Init(&codec, frame, Little_Endian);
+
+        // 单圈位置控制需要先获得当前角度才能做劣弧优化，未同步前先读取状态 2
+        if (motor->control_mode == LK_Single_angle && !motor->encoder_synced) {
+            Codec_Encode_Uint8(&codec, LK_CMD_READ_STATUS2);
+            CAN_Send(can, motor->ctrl_id, frame, 8);
+            continue;
+        }
 
         switch (motor->control_mode) {
             case LK_Torque_current: {
@@ -242,7 +264,7 @@ void LK_Motor_Execute(CAN_DRIVES* user_can) {
 
             case LK_Rotor_speed: {
                 const float speed_control = Math_Clamp(
-                    motor->target * LK_MOTOR_SPEED_TO_LSB,
+                    motor->target * motor->gear_ratio * LK_MOTOR_SPEED_TO_LSB,
                     -LK_MOTOR_COUNT_LIMIT, LK_MOTOR_COUNT_LIMIT);
 
                 Codec_Encode_Uint8(&codec, LK_CMD_SPEED_CONTROL);
@@ -252,9 +274,10 @@ void LK_Motor_Execute(CAN_DRIVES* user_can) {
             }
 
             case LK_Multi_angle: {
-                const uint16_t max_speed = LK_Motor_Max_Speed_To_Control(motor->max_speed);
+                const uint16_t max_speed = LK_Motor_Max_Speed_To_Control(motor->max_speed, motor->gear_ratio);
+                const float motor_target = motor->target - motor->rotor_angle_offset;
                 const float angle_control = Math_Clamp(
-                    motor->target * LK_MOTOR_ANGLE_TO_LSB,
+                    motor_target * motor->gear_ratio * LK_MOTOR_ANGLE_TO_LSB,
                     -LK_MOTOR_COUNT_LIMIT, LK_MOTOR_COUNT_LIMIT);
 
                 Codec_Encode_Uint8(&codec, LK_CMD_MULTI_ANGLE_CONTROL);
@@ -265,16 +288,19 @@ void LK_Motor_Execute(CAN_DRIVES* user_can) {
             }
 
             case LK_Single_angle: {
+                const float motor_target = motor->target - motor->rotor_angle_offset;
+
                 // 劣弧优化
                 const float angle_delta = Math_WrapAngleDeg(motor->target - motor->total_angle);
-                float target_angle = Math_WrapAngleDeg(motor->target);
+                float target_angle = Math_WrapAngleDeg(motor_target);
                 if (target_angle < 0.0f) target_angle += 360.0f;
-                const uint16_t max_speed = LK_Motor_Max_Speed_To_Control(motor->max_speed);
+                const uint16_t max_speed = LK_Motor_Max_Speed_To_Control(motor->max_speed, motor->gear_ratio);
 
                 Codec_Encode_Uint8(&codec, LK_CMD_SINGLE_ANGLE_CONTROL);
                 Codec_Encode_Uint8(&codec, angle_delta >= 0.0f ? 0 : 1);
                 Codec_Encode_Uint16(&codec, max_speed);
-                Codec_Encode_Uint32(&codec, (uint32_t)Math_Round(target_angle * LK_MOTOR_ANGLE_TO_LSB));
+                Codec_Encode_Uint32(&codec, (uint32_t)Math_Round(
+                    target_angle * motor->gear_ratio * LK_MOTOR_ANGLE_TO_LSB));
                 break;
             }
 
@@ -284,7 +310,7 @@ void LK_Motor_Execute(CAN_DRIVES* user_can) {
         }
 
         if (send)
-            CAN_Send(user_can, motor->ctrl_id, frame, 8);
+            CAN_Send(can, motor->ctrl_id, frame, 8);
     }
 }
 
@@ -292,7 +318,7 @@ void LK_Motor_Execute(CAN_DRIVES* user_can) {
 /**
 * @brief 设置电机运动状态
 * @param motor 电机驱动结构体指针
-* @param value 目标值（单位由控制模式决定：转矩 mA / 转速 rpm / 角度 度）
+* @param value 目标值
 */
 void LK_Motor_Set_State(void* motor, const float value) {
     LK_MOTOR_DRIVES *lk_motor = (LK_MOTOR_DRIVES*)motor;
@@ -320,13 +346,27 @@ float LK_Motor_Get_Power_Limit(void* motor) {
 }
 
 /**
+* @brief 设置电机转子角度零点偏移
+* @param motor 电机驱动结构体指针
+* @param angle 零点偏移角度 单位：度
+*/
+void LK_Motor_Set_Rotor_Angle_Offset(void* motor, const float angle) {
+    LK_MOTOR_DRIVES *lk_motor = (LK_MOTOR_DRIVES*)motor;
+    const float offset_delta = angle - lk_motor->rotor_angle_offset;
+    lk_motor->rotor_angle_offset = angle;
+
+    if (lk_motor->encoder_synced)
+        lk_motor->total_angle += offset_delta;
+}
+
+/**
 * @brief 获取电机转速
 * @param motor 电机驱动结构体指针
 * @return 电机转速 单位：rpm
 */
 float LK_Motor_Get_Speed(void* motor) {
     const LK_MOTOR_DRIVES *lk_motor = (LK_MOTOR_DRIVES*)motor;
-    return (float)lk_motor->rotor_speed / 6.0f;
+    return (float)lk_motor->rotor_speed / (LK_MOTOR_RPM_TO_DPS * lk_motor->gear_ratio);
 }
 
 /**
@@ -392,9 +432,10 @@ void LK_Motor_Clear_Error(const LK_MOTOR_DRIVES *motor) {
 }
 
 /**
-* @brief 读取电机状态 1
+* @brief 读取电机状态
 * @param motor 瓴控电机驱动结构体指针
-* @note  温度、母线电压、母线电流、电机状态、错误标志。反馈为异步更新，数据会在 CAN 接收回调中写入结构体
+* @note  温度、母线电压、母线电流、电机状态、错误标志。
+*        反馈为异步更新，数据会在 CAN 接收回调中写入结构体
 */
 void LK_Motor_Read_Status(const LK_MOTOR_DRIVES *motor) {
     LK_Motor_Send_Command(motor, LK_CMD_READ_STATUS1);

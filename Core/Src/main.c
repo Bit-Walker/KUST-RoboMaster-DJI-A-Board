@@ -142,12 +142,12 @@ int main(void)
   StartupMusic_Init(&user_startup_music, &user_buzzer_1, &user_startup_music_task, dji_starting_music, sizeof(dji_starting_music) / sizeof(dji_starting_music[0]));
   StartupMusic_Start(&user_startup_music);
 
-  SysTick_InitTask(&LED_Blink_Task, &user_red_led, 10, 800, Task_REPEAT, LED_Blink_Callback);
+  SysTick_InitTask(&LED_Blink_Task, &user_red_led, 10, 1000, Task_REPEAT, LED_Blink_Callback);
   SysTick_StartTask(&LED_Blink_Task);
 
   // PID 控制器
   // PID_Init(&user_pid_controller, 64.0f, 0.0f, 512.0f, 5000.0f, 0.0f);
-  PID_Init(&user_pid_controller, 16.0f, 1.0f, 64.0f, 6000.0f, 5000.0f);
+  // PID_Init(&user_pid_controller, 16.0f, 1.0f, 64.0f, 6000.0f, 5000.0f);
 
 
   // 大疆电机
@@ -156,8 +156,9 @@ int main(void)
   // DJI_Motor_Set_State(&user_motor, 60.0f);
 
   // 瓴控电机
-  LK_Motor_Init(&user_lk_motor, &user_can_1, 4, 0.0f, LK_MG, LK_Rotor_speed, LK_Encoder_18bit);
-  LK_Motor_Set_State(&user_lk_motor, 60.0f);
+  LK_Motor_Init(&user_lk_motor, &user_can_1, 4, 0.0f, 10.0f, LK_MG, LK_Single_angle, LK_Encoder_18bit);
+  LK_Motor_Set_Max_Speed(&user_lk_motor, 60.0f);
+  LK_Motor_Set_State(&user_lk_motor, 0.0f);
 
   /* USER CODE END 2 */
 

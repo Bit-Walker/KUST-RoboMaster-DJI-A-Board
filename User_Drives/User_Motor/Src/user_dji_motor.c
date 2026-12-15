@@ -8,6 +8,8 @@
 #define BUS_VOLTAGE 24.0f
 static DJI_MOTOR_DRIVES* motor_drives[DJI_MOTOR_NUM];
 static uint8_t motor_num = 0;
+static SysTick_Task execute_tasks[CAN_NUM];
+static uint8_t execute_task_num = 0;
 
 /* 私有函数声明 --------------------------------------------------------------*/
 static void DJI_Motor_Execute(void* user_can);
@@ -87,10 +89,11 @@ void DJI_Motor_Init(DJI_MOTOR_DRIVES *user_motor, CAN_DRIVES* user_can,
 
     if (is_callback_register == 0) {
         CAN_RegisterCallback(user_can, DJI_Motor_Handle);
-        SysTick_Task* DJI_Motor_Execute_Task = (SysTick_Task*)malloc(sizeof(SysTick_Task));
-        SysTick_InitTask(DJI_Motor_Execute_Task, user_can, 100,
-            MOTOR_EXECUTE_PERIOD,Task_REPEAT, DJI_Motor_Execute);
-        SysTick_StartTask(DJI_Motor_Execute_Task);
+        if (execute_task_num < CAN_NUM) {
+            SysTick_Task *task = &execute_tasks[execute_task_num++];
+            SysTick_InitTask(task, user_can, 100, DJI_MOTOR_EXECUTE_PERIOD, Task_REPEAT, DJI_Motor_Execute);
+            SysTick_StartTask(task);
+        }
     }
 }
 

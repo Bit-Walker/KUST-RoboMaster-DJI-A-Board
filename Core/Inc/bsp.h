@@ -53,7 +53,7 @@ void LED_Blink_Callback(void *arg);
 
 // 大疆电机
 #include "../../User_Drives/User_Motor/user_dji_motor.h"
-extern DJI_MOTOR_DRIVES user_motor;
+extern DJI_MOTOR_DRIVES user_dji_motor;
 
 // 瓴控电机
 #include "../../User_Drives/User_Motor/user_lk_motor.h"
