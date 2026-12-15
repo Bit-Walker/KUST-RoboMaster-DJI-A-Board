@@ -1,5 +1,6 @@
 /* 包含头文件 ----------------------------------------------------------------*/
 #include "../user_parallel.h"
+#include "../../user_math.h"
 #include <string.h>
 
 /* 函数体 --------------------------------------------------------------------*/
@@ -83,11 +84,7 @@ float Parallel_Controller_Calculate(void* controller, const float feedback_a, co
                      + parallel->coef_b * parallel->output_b;
 
     // 输出限幅
-    if (parallel->output > parallel->max_out) {
-        parallel->output = parallel->max_out;
-    } else if (parallel->output < -parallel->max_out) {
-        parallel->output = -parallel->max_out;
-    }
+    parallel->output = Math_Clamp(parallel->output, -parallel->max_out, parallel->max_out);
 
     return parallel->output;
 }

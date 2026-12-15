@@ -1,5 +1,6 @@
 /* 包含头文件 ----------------------------------------------------------------*/
 #include "../user_pid_tolerance.h"
+#include "../../user_math.h"
 #include <math.h>
 #include <string.h>
 
@@ -88,22 +89,13 @@ float PID_Tolerance_Calculate(void* controller, const float main_feedback, const
     }
 
     // 积分限幅
-    if (pid->Iout > pid->max_iout) {
-        pid->Iout = pid->max_iout;
-    } else if (pid->Iout < -pid->max_iout) {
-        pid->Iout = -pid->max_iout;
-    }
-
-    float out = pid->Pout + pid->Iout + pid->Dout;
+    pid->Iout = Math_Clamp(pid->Iout, -pid->max_iout, pid->max_iout);
 
     // 输出限幅
-    if (out > pid->max_out) {
-        out = pid->max_out;
-    } else if (out < -pid->max_out) {
-        out = -pid->max_out;
-    }
+    const float out = pid->Pout + pid->Iout + pid->Dout;
 
-    pid->out = out;
+    pid->out = Math_Clamp(out, -pid->max_out, pid->max_out);
+
     pid->err[1] = pid->err[0];
 
     return out;

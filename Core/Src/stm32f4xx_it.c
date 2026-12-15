@@ -198,6 +198,7 @@ void SysTick_Handler(void)
   /* USER CODE BEGIN SysTick_IRQn 0 */
 
   DJI_Motor_Execute(&user_can_1);
+  LK_Motor_Execute(&user_can_1);
 
   /* USER CODE END SysTick_IRQn 0 */
   HAL_IncTick();

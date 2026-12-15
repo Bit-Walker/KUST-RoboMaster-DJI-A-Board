@@ -112,6 +112,60 @@ int32_t Codec_Decode_Signed(CODEC *codec, const uint8_t bitwidth) {
 }
 
 /**
+* @brief 解码 8 位无符号整数
+* @param codec 编解码器结构体指针
+* @return 解码值
+*/
+uint8_t Codec_Decode_Uint8(CODEC *codec) {
+    return (uint8_t)Codec_Decode_Unsigned(codec, 8);
+}
+
+/**
+* @brief 解码 16 位无符号整数
+* @param codec 编解码器结构体指针
+* @return 解码值
+*/
+uint16_t Codec_Decode_Uint16(CODEC *codec) {
+    return (uint16_t)Codec_Decode_Unsigned(codec, 16);
+}
+
+/**
+* @brief 解码 32 位无符号整数
+* @param codec 编解码器结构体指针
+* @return 解码值
+*/
+uint32_t Codec_Decode_Uint32(CODEC *codec) {
+    return Codec_Decode_Unsigned(codec, 32);
+}
+
+/**
+* @brief 解码 8 位有符号整数
+* @param codec 编解码器结构体指针
+* @return 解码值
+*/
+int8_t Codec_Decode_Int8(CODEC *codec) {
+    return (int8_t)Codec_Decode_Signed(codec, 8);
+}
+
+/**
+* @brief 解码 16 位有符号整数
+* @param codec 编解码器结构体指针
+* @return 解码值
+*/
+int16_t Codec_Decode_Int16(CODEC *codec) {
+    return (int16_t)Codec_Decode_Signed(codec, 16);
+}
+
+/**
+* @brief 解码 32 位有符号整数
+* @param codec 编解码器结构体指针
+* @return 解码值
+*/
+int32_t Codec_Decode_Int32(CODEC *codec) {
+    return Codec_Decode_Signed(codec, 32);
+}
+
+/**
 * @brief 向缓冲区编码无符号数据
 * @param codec    编解码器结构体指针
 * @param value    要编码的无符号值
@@ -152,4 +206,58 @@ void Codec_Encode_Unsigned(CODEC *codec, uint32_t value, const uint8_t bitwidth)
 */
 void Codec_Encode_Signed(CODEC *codec, const int32_t value, const uint8_t bitwidth) {
     Codec_Encode_Unsigned(codec, value & get_mask(bitwidth), bitwidth);
+}
+
+/**
+* @brief 编码 8 位无符号整数
+* @param codec 编解码器结构体指针
+* @param value 编码值
+*/
+void Codec_Encode_Uint8(CODEC *codec, const uint8_t value) {
+    Codec_Encode_Unsigned(codec, value, 8);
+}
+
+/**
+* @brief 编码 16 位无符号整数
+* @param codec 编解码器结构体指针
+* @param value 编码值
+*/
+void Codec_Encode_Uint16(CODEC *codec, const uint16_t value) {
+    Codec_Encode_Unsigned(codec, value, 16);
+}
+
+/**
+* @brief 编码 32 位无符号整数
+* @param codec 编解码器结构体指针
+* @param value 编码值
+*/
+void Codec_Encode_Uint32(CODEC *codec, const uint32_t value) {
+    Codec_Encode_Unsigned(codec, value, 32);
+}
+
+/**
+* @brief 编码 8 位有符号整数
+* @param codec 编解码器结构体指针
+* @param value 编码值
+*/
+void Codec_Encode_Int8(CODEC *codec, const int8_t value) {
+    Codec_Encode_Signed(codec, value, 8);
+}
+
+/**
+* @brief 编码 16 位有符号整数
+* @param codec 编解码器结构体指针
+* @param value 编码值
+*/
+void Codec_Encode_Int16(CODEC *codec, const int16_t value) {
+    Codec_Encode_Signed(codec, value, 16);
+}
+
+/**
+* @brief 编码 32 位有符号整数
+* @param codec 编解码器结构体指针
+* @param value 编码值
+*/
+void Codec_Encode_Int32(CODEC *codec, const int32_t value) {
+    Codec_Encode_Signed(codec, value, 32);
 }

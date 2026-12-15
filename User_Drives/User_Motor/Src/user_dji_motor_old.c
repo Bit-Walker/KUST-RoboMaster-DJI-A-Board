@@ -2,6 +2,7 @@
 #include <math.h>
 #include "../user_dji_motor_old.h"
 #include "../../Core/Inc/bsp.h"
+#include "../../../User_Algorithm/user_math.h"
 
 /* 私有变量 ------------------------------------------------------------------*/
 #define BUS_VOLTAGE 24.0f
@@ -116,20 +117,12 @@ static float PID_Calculate_Old(PID_Controller_OLD *pid, const float target, cons
     }
 
     // 积分限幅
-    if (pid->Iout > pid->max_iout) {
-        pid->Iout = pid->max_iout;
-    } else if (pid->Iout < -pid->max_iout) {
-        pid->Iout = -pid->max_iout;
-    }
-
-    pid->out = pid->Pout + pid->Iout + pid->Dout;
+    pid->Iout = Math_Clamp(pid->Iout, -pid->max_iout, pid->max_iout);
 
     // 输出限幅
-    if (pid->out > pid->max_out) {
-        pid->out = pid->max_out;
-    } else if (pid->out < -pid->max_out) {
-        pid->out = -pid->max_out;
-    }
+    const float out = pid->Pout + pid->Iout + pid->Dout;
+
+    pid->out = Math_Clamp(out, -pid->max_out, pid->max_out);
 
     pid->err[1] = pid->err[0];
 
@@ -292,8 +285,7 @@ void DJI_Motor_Old_Execute(CAN_DRIVES* user_can) {
         }
 
         const int16_t current_limit = (int16_t)(motor->power_limit / BUS_VOLTAGE / 3.0f * 16384.0f);
-        if (current_target > current_limit)  current_target = (int16_t) current_limit;
-        if (current_target < -current_limit) current_target = (int16_t)-current_limit;
+        current_target = (int16_t)Math_ClampInt(current_target, -current_limit, current_limit);
 
         switch (motor->ctrl_id) {
             case GM6020_CURRENT_CONTROL_ID_1:

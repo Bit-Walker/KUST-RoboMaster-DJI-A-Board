@@ -1,5 +1,6 @@
 /* 包含头文件 ----------------------------------------------------------------*/
 #include "../user_inc_pid.h"
+#include "../../user_math.h"
 #include <string.h>
 
 /* 函数体 --------------------------------------------------------------------*/
@@ -61,27 +62,17 @@ float Inc_PID_Calculate(void* controller, const float main_feedback,
     pid->err[0] = pid->set - pid->fdb;
 
     // 增量式PID计算
-    float out = pid->kp * (pid->err[0] - pid->err[1]) +
+    float increase = pid->kp * (pid->err[0] - pid->err[1]) +
                pid->ki * pid->err[0] +
                pid->kd * (pid->err[0] - 2.0f * pid->err[1] + pid->err[2]);
 
     // 输出增量限幅
-    if (out > pid->max_increase) {
-        out = pid->max_increase;
-    } else if (out < -pid->max_increase) {
-        out = -pid->max_increase;
-    }
+    increase = Math_Clamp(increase, -pid->max_increase, pid->max_increase);
 
-    out = out + pid->out;
+    const float out = pid->out + increase;
 
     // 输出限幅
-    if (out > pid->max_out) {
-        out = pid->max_out;
-    } else if (out < -pid->max_out) {
-        out = -pid->max_out;
-    }
-
-    pid->out = out;
+    pid->out = Math_Clamp(out, -pid->max_out, pid->max_out);
 
     return out;
 }

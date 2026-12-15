@@ -1,6 +1,7 @@
 /* 包含头文件 ----------------------------------------------------------------*/
 #include "../../User_Application/swerve_chassis.h"
 #include "../../User_Algorithm/user_coord.h"
+#include "../../User_Algorithm/user_math.h"
 
 /* 私有宏定义 ----------------------------------------------------------------*/
 #define RPM_TO_RAD(RPM)    ((RPM) * TWO_PI / 60.0f)
@@ -139,13 +140,7 @@ void SwerveChassis_Kinematics(SwerveChassisState* chassis, const float vx, const
 */
 static void OptimizeSteerAngle(SwerveWheel* wheel) {
     // 计算当前角度与目标角度的差值
-    float angle_diff = wheel->steer_angle_target - wheel->steer_angle_current;
-
-    if (angle_diff > 180.0f) {
-        angle_diff -= 360.0f;
-    } else if (angle_diff < -180.0f) {
-        angle_diff += 360.0f;
-    }
+    const float angle_diff = Math_WrapAngleDeg(wheel->steer_angle_target - wheel->steer_angle_current);
 
     // 如果角度差的绝对值大于90度，使用劣弧优化
     if (fabsf(angle_diff) > 90.0f) {
@@ -218,7 +213,7 @@ void SwerveChassis_Set_Motor_Target(SwerveChassisState* chassis) {
     // 计算比例系数
     const float total_estimate = steer_power_sum + wheel_power_sum;
     float scale = (total_estimate > 0.01f) ? (chassis->total_power_limit / total_estimate) : 1.0f;
-    if (scale > 1.0f) scale = 1.0f;
+    scale = Math_Clamp(scale, 0.0f, 1.0f);
 
     // 通过 Set_Power_Limit 设置4个转向电机的功率限制
     for (int i = 0; i < 4; i++) {
@@ -229,7 +224,7 @@ void SwerveChassis_Set_Motor_Target(SwerveChassisState* chassis) {
     // 通过 Set_Power_Limit 设置4个轮电机的功率限制
     const float steer_allocated = steer_power_sum * scale;
     float wheel_budget = chassis->total_power_limit - steer_allocated;
-    if (wheel_budget < 0.0f) wheel_budget = 0.0f;
+    wheel_budget = Math_Clamp(wheel_budget, 0.0f, chassis->total_power_limit);
     chassis->remaining_power = wheel_budget;
 
     if (wheel_power_sum > 0.01f) {

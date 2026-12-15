@@ -1,5 +1,6 @@
 /* 包含头文件 ----------------------------------------------------------------*/
 #include "../user_adrc.h"
+#include "../../user_math.h"
 #include <math.h>
 #include <string.h>
 
@@ -102,14 +103,10 @@ float ADRC_Calculate(void* controller, const float main_feedback, const float su
     adrc->u0 = NLSEF_Calculate(&adrc->nlsef, e1, e2);
     
     // 扰动补偿
-    adrc->out = (adrc->u0 - adrc->eso.z3) / adrc->b0;
+    const float out = (adrc->u0 - adrc->eso.z3) / adrc->b0;
     
     // 输出限幅
-    if (adrc->out > adrc->max_out) {
-        adrc->out = adrc->max_out;
-    } else if (adrc->out < -adrc->max_out) {
-        adrc->out = -adrc->max_out;
-    }
+    adrc->out = Math_Clamp(out, -adrc->max_out, adrc->max_out);
     
     return adrc->out;
 }

@@ -55,6 +55,10 @@ void LED_Blink_Callback(void *arg);
 #include "../../User_Drives/User_Motor/user_dji_motor.h"
 extern DJI_MOTOR_DRIVES user_motor;
 
+// 瓴控电机
+#include "../../User_Drives/User_Motor/user_lk_motor.h"
+extern LK_MOTOR_DRIVES user_lk_motor;
+
 // PID 控制器
 #include "../../User_Algorithm/User_Controller/user_pid.h"
 extern PID_Controller user_pid_controller;

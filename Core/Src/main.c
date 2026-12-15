@@ -153,9 +153,12 @@ int main(void)
 
   // 大疆电机
   // DJI_Motor_Init(&user_motor, &user_can_1, 1, 0.0f, M3508_direct, Rotor_angle, (CONTROLLER_INTERFACE*)&user_pid_controller);
-  DJI_Motor_Init(&user_motor, &user_can_1, 1, 0.0f, M3508_direct, Rotor_speed, (CONTROLLER_INTERFACE*)&user_pid_controller);
+  // DJI_Motor_Init(&user_motor, &user_can_1, 1, 0.0f, M3508_direct, Rotor_speed, (CONTROLLER_INTERFACE*)&user_pid_controller);
+  // DJI_Motor_Set_State(&user_motor, 60.0f);
 
-  DJI_Motor_Set_State(&user_motor, 60.0f);
+  // 瓴控电机
+  LK_Motor_Init(&user_lk_motor, &user_can_1, 4, 0.0f, LK_MG, LK_Rotor_speed, LK_Encoder_18bit);
+  LK_Motor_Set_State(&user_lk_motor, 60.0f);
 
   /* USER CODE END 2 */
 

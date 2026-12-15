@@ -1,5 +1,6 @@
 /* 包含头文件 ----------------------------------------------------------------*/
 #include "../user_ladrc.h"
+#include "../../user_math.h"
 #include <string.h>
 
 
@@ -76,14 +77,10 @@ float LADRC_Calculate(void* controller, const float main_feedback, const float s
     ladrc->u0 = LSEF_Calculate(&ladrc->lsef, e1, e2);
     
     // 扰动补偿
-    ladrc->out = (ladrc->u0 - ladrc->leso.z3) / ladrc->b0;
+    const float out = (ladrc->u0 - ladrc->leso.z3) / ladrc->b0;
     
     // 输出限幅
-    if (ladrc->out > ladrc->max_out) {
-        ladrc->out = ladrc->max_out;
-    } else if (ladrc->out < -ladrc->max_out) {
-        ladrc->out = -ladrc->max_out;
-    }
+    ladrc->out = Math_Clamp(out, -ladrc->max_out, ladrc->max_out);
     
     return ladrc->out;
 }

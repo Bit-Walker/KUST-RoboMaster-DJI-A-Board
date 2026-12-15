@@ -28,11 +28,28 @@ typedef struct {
 void Codec_Init(CODEC *codec, uint8_t *ptr, Byte_Order byte_order);
 
 void Codec_Decode_Skip(CODEC *codec, uint8_t bitwidth);
+
 uint32_t Codec_Decode_Unsigned(CODEC *codec, uint8_t bitwidth);
-int32_t Codec_Decode_Signed(CODEC *codec, uint8_t bitwidth);
+int32_t  Codec_Decode_Signed(CODEC *codec, uint8_t bitwidth);
+
+uint8_t  Codec_Decode_Uint8(CODEC *codec);
+uint16_t Codec_Decode_Uint16(CODEC *codec);
+uint32_t Codec_Decode_Uint32(CODEC *codec);
+
+int8_t   Codec_Decode_Int8(CODEC *codec);
+int16_t  Codec_Decode_Int16(CODEC *codec);
+int32_t  Codec_Decode_Int32(CODEC *codec);
 
 void Codec_Encode_Unsigned(CODEC *codec, uint32_t value, uint8_t bitwidth);
 void Codec_Encode_Signed(CODEC *codec, int32_t value, uint8_t bitwidth);
+
+void Codec_Encode_Uint8(CODEC *codec, uint8_t value);
+void Codec_Encode_Uint16(CODEC *codec, uint16_t value);
+void Codec_Encode_Uint32(CODEC *codec, uint32_t value);
+
+void Codec_Encode_Int8(CODEC *codec, int8_t value);
+void Codec_Encode_Int16(CODEC *codec, int16_t value);
+void Codec_Encode_Int32(CODEC *codec, int32_t value);
 
 // 2¹ = 2,      2⁹ = 512,       2¹⁷ = 131_072,      2²⁵ = 33_554_432,
 // 2² = 4,      2¹⁰ = 1_024,    2¹⁸ = 262_144,      2²⁶ = 67_108_864,
