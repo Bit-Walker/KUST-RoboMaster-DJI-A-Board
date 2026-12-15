@@ -4,7 +4,6 @@
 #include <stdio.h>
 #include "../../User_Algorithm/user_coord.h"
 
-
 /* 主循环注册表 --------------------------------------------------------------*/
 void (*loop_event[MAX_LOOP_EVENT])(void) = {0};
 uint8_t loop_event_num = 0;
@@ -26,7 +25,7 @@ UART_DRIVES user_debug_uart = {0};
 UART_DRIVES user_uart_3 = {0};
 
 // 状态灯
-LED_DRIVES user_red_led = {0};
+LED_DRIVES user_red_led   = {0};
 LED_DRIVES user_green_led = {0};
 
 // can 总线
@@ -47,7 +46,6 @@ BUZZER_DRIVES user_buzzer_1 = {0};
 // 启动音乐
 STARTUP_MUSIC_DRIVES user_startup_music = {0};
 SysTick_Task user_startup_music_task = {0};
-
 
 // LED 闪烁
 SysTick_Task LED_Blink_Task = {0};
