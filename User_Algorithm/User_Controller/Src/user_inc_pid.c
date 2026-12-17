@@ -74,7 +74,7 @@ float Inc_PID_Calculate(void* controller, const float main_feedback,
     // 输出限幅
     pid->out = Math_Clamp(out, -pid->max_out, pid->max_out);
 
-    return out;
+    return pid->out;
 }
 
 /**

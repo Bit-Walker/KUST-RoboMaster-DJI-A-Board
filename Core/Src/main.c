@@ -146,19 +146,20 @@ int main(void)
   SysTick_StartTask(&LED_Blink_Task);
 
   // PID 控制器
-  // PID_Init(&user_pid_controller, 64.0f, 0.0f, 512.0f, 5000.0f, 0.0f);
-  // PID_Init(&user_pid_controller, 16.0f, 1.0f, 64.0f, 6000.0f, 5000.0f);
+  PID_Init(&user_pid_controller, 10.0f, 0.0f, 10.0f, 5000.0f, 0.0f);
 
+  // 前馈控制器
+  Feedforward_Init(&user_feedforward_controller, Speed_Feedforward, 5000.0f);
+
+  // 并联控制器，PID + 前馈
+  Parallel_Controller_Init(&user_parallel_controller,
+                           (CONTROLLER_INTERFACE*)&user_pid_controller,
+                           (CONTROLLER_INTERFACE*)&user_feedforward_controller,
+                           1.0f, 1.0f, 5000.0f);
 
   // 大疆电机
-  // DJI_Motor_Init(&user_motor, &user_can_1, 1, 0.0f, M3508_direct, Rotor_angle, (CONTROLLER_INTERFACE*)&user_pid_controller);
-  // DJI_Motor_Init(&user_motor, &user_can_1, 1, 0.0f, M3508_direct, Rotor_speed, (CONTROLLER_INTERFACE*)&user_pid_controller);
-  // DJI_Motor_Set_State(&user_motor, 60.0f);
-
-  // 瓴控电机
-  LK_Motor_Init(&user_lk_motor, &user_can_1, 4, 0.0f, 10.0f, LK_MG, LK_Single_angle, LK_Encoder_18bit);
-  LK_Motor_Set_Max_Speed(&user_lk_motor, 60.0f);
-  LK_Motor_Set_State(&user_lk_motor, 0.0f);
+  DJI_Motor_Init(&user_dji_motor, &user_can_1, 1, 0.0f, M3508_direct, Rotor_speed, (CONTROLLER_INTERFACE*)&user_parallel_controller);
+  DJI_Motor_Set_State(&user_dji_motor, 60.0f);
 
   /* USER CODE END 2 */
 

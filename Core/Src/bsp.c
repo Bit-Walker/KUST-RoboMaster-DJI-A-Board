@@ -57,9 +57,15 @@ void LED_Blink_Callback(void *arg) {
 // 大疆电机
 DJI_MOTOR_DRIVES user_dji_motor = {0};
 
-// 瓴控电机
-LK_MOTOR_DRIVES user_lk_motor = {0};
-
 // PID 控制器
 PID_Controller user_pid_controller = {0};
+
+// 前馈控制器
+Feedforward_Controller user_feedforward_controller = {0};
+float Speed_Feedforward(const float target) {
+    return 1.0f * target;
+}
+
+// 并联控制器
+Parallel_Controller user_parallel_controller = {0};
 

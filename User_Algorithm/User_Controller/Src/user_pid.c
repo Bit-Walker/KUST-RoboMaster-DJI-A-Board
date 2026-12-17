@@ -71,7 +71,7 @@ float PID_Calculate(void* controller, const float main_feedback, const float sub
 
     pid->err[1] = pid->err[0];
 
-    return out;
+    return pid->out;
 }
 
 /**

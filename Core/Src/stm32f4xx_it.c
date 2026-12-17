@@ -197,9 +197,6 @@ void SysTick_Handler(void)
 {
   /* USER CODE BEGIN SysTick_IRQn 0 */
 
-  if (HAL_GetTick() % 100 == 0) {
-    LK_Motor_Read_Status(&user_lk_motor);
-  }
 
   /* USER CODE END SysTick_IRQn 0 */
   HAL_IncTick();
