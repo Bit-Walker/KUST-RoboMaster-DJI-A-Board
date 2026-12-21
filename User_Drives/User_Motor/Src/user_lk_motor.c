@@ -50,6 +50,30 @@ static void LK_Motor_Send_Command(const LK_MOTOR_DRIVES *motor, const uint8_t co
 }
 
 /**
+* @brief 解析状态 1 格式的反馈帧
+* @param motor 瓴控电机驱动结构体指针
+* @param data  反馈帧数据段
+*/
+static void LK_Motor_Parse_Status1(LK_MOTOR_DRIVES *motor, const uint8_t *data) {
+    CODEC codec;
+    Codec_Init(&codec, (uint8_t*)data, Little_Endian);
+    Codec_Decode_Skip(&codec, 8);
+    motor->temperature = Codec_Decode_Int8(&codec);
+    motor->voltage     = (float)Codec_Decode_Int16(&codec) * 0.01f;
+    motor->bus_current = (float)Codec_Decode_Int16(&codec) * 0.01f;
+    motor->motor_state = Codec_Decode_Uint8(&codec);
+    // 错误标志从高位到低位依次解码
+    motor->error.input_timeout   = Codec_Decode_Unsigned(&codec, 1);
+    motor->error.stall           = Codec_Decode_Unsigned(&codec, 1);
+    motor->error.short_circuit   = Codec_Decode_Unsigned(&codec, 1);
+    motor->error.overcurrent     = Codec_Decode_Unsigned(&codec, 1);
+    motor->error.motor_overtemp  = Codec_Decode_Unsigned(&codec, 1);
+    motor->error.driver_overtemp = Codec_Decode_Unsigned(&codec, 1);
+    motor->error.high_voltage    = Codec_Decode_Unsigned(&codec, 1);
+    motor->error.low_voltage     = Codec_Decode_Unsigned(&codec, 1);
+}
+
+/**
 * @brief 解析状态 2 格式的反馈帧
 * @param motor 瓴控电机驱动结构体指针
 * @param data  反馈帧数据段
@@ -110,25 +134,9 @@ static void LK_Motor_Handle(void* user_can) {
 
         switch (data[0]) {
             case LK_CMD_READ_STATUS1:
-            case LK_CMD_CLEAR_ERROR: {
-                CODEC codec;
-                Codec_Init(&codec, (uint8_t*)data, Little_Endian);
-                Codec_Decode_Skip(&codec, 8);
-                motor->temperature = Codec_Decode_Int8(&codec);
-                motor->voltage     = (float)Codec_Decode_Int16(&codec) * 0.01f;
-                motor->bus_current = (float)Codec_Decode_Int16(&codec) * 0.01f;
-                motor->motor_state = Codec_Decode_Uint8(&codec);
-                // 错误标志从高位到低位依次解码
-                motor->error.input_timeout   = Codec_Decode_Unsigned(&codec, 1);
-                motor->error.stall           = Codec_Decode_Unsigned(&codec, 1);
-                motor->error.short_circuit   = Codec_Decode_Unsigned(&codec, 1);
-                motor->error.overcurrent     = Codec_Decode_Unsigned(&codec, 1);
-                motor->error.motor_overtemp  = Codec_Decode_Unsigned(&codec, 1);
-                motor->error.driver_overtemp = Codec_Decode_Unsigned(&codec, 1);
-                motor->error.high_voltage    = Codec_Decode_Unsigned(&codec, 1);
-                motor->error.low_voltage     = Codec_Decode_Unsigned(&codec, 1);
+            case LK_CMD_CLEAR_ERROR:
+                LK_Motor_Parse_Status1(motor, data);
                 break;
-            }
 
             case LK_CMD_READ_STATUS2:
             case LK_CMD_TORQUE_CONTROL:
