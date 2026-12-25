@@ -31292,3 +31292,17 @@
 {"ts":1797868519120,"action":"IDE_DEACTIVATED"}
 {"ts":1797871753246,"action":"IDE_ACTIVATED"}
 {"ts":1797871757681,"action":"PROJECT_CLOSED","tags":{"PROJECT_NAME":"DJI-A-Board"}}
+{"ts":1798201674005,"action":"FILE_OPENED","file":"/Core/Src/main.c","tags":{"FILE_LINE_OF_CODE":"599"}}
+{"ts":1798201675144,"action":"PROJECT_OPENED","tags":{"PROJECT_NAME":"DJI-A-Board"}}
+{"ts":1798201731073,"action":"FILE_CLOSED","file":"/Core/Src/main.c","tags":{"FILE_LINE_OF_CODE":"599"}}
+{"ts":1798201731867,"action":"FILE_OPENED","file":"/Core/Src/main.c","tags":{"FILE_LINE_OF_CODE":"599"}}
+{"ts":1798201803616,"action":"FILE_CLOSED","file":"/Core/Src/main.c","tags":{"FILE_LINE_OF_CODE":"599"}}
+{"ts":1798201824715,"action":"IDE_DEACTIVATED"}
+{"ts":1798201845015,"action":"IDE_ACTIVATED"}
+{"ts":1798201857656,"action":"IDE_DEACTIVATED"}
+{"ts":1798201862774,"action":"IDE_ACTIVATED"}
+{"ts":1798201885497,"action":"FILE_OPENED","file":"/.gitignore","tags":{"FILE_LINE_OF_CODE":"3"}}
+{"ts":1798201894574,"action":"FILE_CLOSED","file":"/.gitignore","tags":{"FILE_LINE_OF_CODE":"5"}}
+{"ts":1798201895161,"action":"FILE_OPENED","file":"/.gitignore","tags":{"FILE_LINE_OF_CODE":"5"}}
+{"ts":1798201905070,"action":"FILE_CLOSED","file":"/.gitignore","tags":{"FILE_LINE_OF_CODE":"5"}}
+{"ts":1798201905070,"action":"FILE_OPENED","file":"/Core/Src/main.c","tags":{"FILE_LINE_OF_CODE":"599"}}
