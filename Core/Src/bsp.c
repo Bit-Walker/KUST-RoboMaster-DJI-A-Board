@@ -80,7 +80,7 @@ void user_can_2_callback(void * user_can) {
             const float d_theta_turret = (float) can_chassis_motion_command.d_theta_turret / 600.0f;
             gimbal_respect_chassis_angle -= d_theta_turret;
 
-            gimbal_respect_chassis_angle -= user_swerve_chassis.omega_current * 0.1925f;
+            gimbal_respect_chassis_angle -= user_swerve_chassis.omega_current * 0.180f;
             gimbal_respect_chassis_angle -= delta_angle * 0.0f;
 
             // gimbal_respect_chassis_angle -= user_swerve_chassis.omega_current * 0.1925f * 0.5f;

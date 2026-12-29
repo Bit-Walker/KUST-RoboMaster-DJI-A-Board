@@ -140,7 +140,7 @@ int main(void)
   PID_Init(&RL_M3508_PID, 2.5f, 0.0f, 5.0f, 10000.0f, 0.0f);
 
   DJI_Motor_Old_Init(&FR_GM6020, &user_can_1, 3, GM6020_old, Rotor_angle_old, 43.0f , 0.0f, 320.0f, 10000.0f, 0);
-  DJI_Motor_Old_Init(&FL_GM6020, &user_can_1, 4, GM6020_old, Rotor_angle_old, 4.30f , 0.0f, 32.0f, 1000.0f, 0);
+  DJI_Motor_Old_Init(&FL_GM6020, &user_can_1, 4, GM6020_old, Rotor_angle_old, 43.0f , 0.0f, 320.0f, 10000.0f, 0);
   DJI_Motor_Old_Init(&RR_GM6020, &user_can_1, 2, GM6020_old, Rotor_angle_old, 43.0f , 0.0f, 320.0f, 10000.0f, 0);
   DJI_Motor_Old_Init(&RL_GM6020, &user_can_1, 1, GM6020_old, Rotor_angle_old, 43.0f , 0.0f, 320.0f, 10000.0f, 0);
 
@@ -155,18 +155,18 @@ int main(void)
   DJI_Motor_Init(&RL_M3508, &user_can_1, 1, 0, M3508_gear, Rotor_speed, (CONTROLLER_INTERFACE*)&RL_M3508_PID);
 
   DJI_Motor_Set_Power_Limit(&FR_M3508, 40);
-  DJI_Motor_Set_Power_Limit(&FR_M3508, 40);
-  DJI_Motor_Set_Power_Limit(&FR_M3508, 40);
-  DJI_Motor_Set_Power_Limit(&FR_M3508, 40);
+  DJI_Motor_Set_Power_Limit(&FL_M3508, 40);
+  DJI_Motor_Set_Power_Limit(&RR_M3508, 40);
+  DJI_Motor_Set_Power_Limit(&RL_M3508, 40);
 
-  LADRC_Init(&YAW_GM6020_LADRC, 10.0f, 100.0f, 20.0f,0.2f, 1000.0f, 0.001f);
-  DJI_Motor_Init(&YAW_GM6020, &user_can_1, 5, 10.0f, GM6020, Rotor_angle, (CONTROLLER_INTERFACE*)&YAW_GM6020_LADRC);
+  LADRC_Init(&YAW_GM6020_LADRC, 20.0f, 370.0f, 58.0f,0.23f, 16200.0f, 0.001f);
+  DJI_Motor_Init(&YAW_GM6020, &user_can_1, 5, -7.5f, GM6020, Rotor_angle, (CONTROLLER_INTERFACE*)&YAW_GM6020_LADRC);
 
   SwerveChassis_Init(&user_swerve_chassis, 0.430835f, 0.114f / 2, 15.764705882f,
    &FL_M3508, &FR_M3508, &RL_M3508, &RR_M3508,
    &FL_GM6020, &FR_GM6020, &RL_GM6020, &RR_GM6020,
-   0.0f,150.0f,30.0f,90.0f,
-   -1,-1,1,-1);
+   90.0f,150.0f,30.0f,90.0f,
+   1,1,-1,1);
   SwerveChassis_Set_Power_Limit(&user_swerve_chassis, 60.0f);
 
   // HWT906_Init(&user_gyroscope_1, &user_debug_uart);
